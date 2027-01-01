@@ -9,11 +9,51 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 
 ---
 
+## Quick Start
+
+1. **Download and open Spud Console**
+   - Get the latest Windows build from [GitHub Releases](https://github.com/Potato-ClariST/Spud/releases/latest).
+   - **Installer (`.msi`)**: Install per user and open **Spud Console** from the Start menu.
+   - **Portable (`Portable.zip`)**: Extract the entire archive and launch `Spud-GUI.exe`. (You can run `Check-GPU.cmd` inside the extracted folder first to verify GPU compatibility.)
+   - *Note: Both release packages are currently unsigned.*
+
+2. **Download or open a GGUF model**
+   - On **Dashboard**, select **Get a model** and choose **Muse Glimmer 1.5 30B · IQ3_XXS** (`10.38 GiB`) as a quick first download.
+   - Review **Source and license**, then select **Prepare download**, **Choose folder**, and **Start download**. Spud downloads from the upstream publisher and verifies SHA-256 checksums automatically.
+   - Already have a [supported model](docs/models.md)? Select **Open model** or drag and drop a `.gguf` file onto the window.
+
+3. **Load and start the server**
+   - Open **Models**, verify that your GGUF file is selected, leave settings on **Auto**, and choose **Load and start**.
+   - File verification and first-time automatic tuning can take several minutes; tuned profiles are saved locally for subsequent launches.
+
+4. **Start chatting or connect your apps**
+   - Return to **Dashboard** and choose **Open browser Chat**. Try asking for three ideas for dinner.
+   - To connect an external OpenAI-compatible client, copy the API address from **Dashboard** (see [OpenAI-Compatible API](#openai-compatible-api)).
+
+> [!NOTE]
+> **Exiting Spud:** Closing the console window keeps the inference server (and any enabled network sharing) running in the background. To release memory, click **Stop** on the dashboard. To exit completely, right-click the Spud icon in the Windows system tray and choose **Stop server and exit**.
+
+---
+
+## Supported Models
+
+Spud is **most deeply optimized for Qwen4**; other listed model families currently have **partial support**. Per-model quantizations, download links, memory plans, and setup notes live in separate guides under [`docs/models/`](docs/models.md):
+
+| Model Family | Support Level | Type & Use | N-gram Table | Guide |
+| --- | --- | --- | --- | --- |
+| **Qwen4 35B A3B** | **Deeply optimized** *(Recommended)* | MoE · Text chat & coding | Required (`.spudple` — download or convert) | [Qwen4 guide](docs/models/qwen4.md) |
+| **Muse Glimmer 1.5 30B** | Partial support | Dense · Text chat *(quick starter)* | Not required | [Muse guide](docs/models/muse.md) |
+| **NemoChonk Nano 95B A7B** | Partial support *(Preview)* | MoE · Text chat *(high RAM)* | Not required | [NemoChonk guide](docs/models/nemochonk.md) |
+
+See [docs/models.md](docs/models.md) for the full supported-model index and general rules.
+
+---
+
 ## Highlights
 
 - **Native AMD `gfx1201` HIP 7 engine** — Runs directly on the Windows AMD graphics driver's HIP runtime with no separate ROCm development SDK required for packaged builds.
 - **Automatic RAM + VRAM residency planning** — Budgets weights, KV cache, and scratch space automatically so large MoE models that exceed 16 GB VRAM keep overflow weights in system RAM while computing on the GPU.
-- **Direct GGUF loading & Qwen4 paged Engram support** — Reads supported GGUF weights directly without conversion and remains compatible with existing Spud v2 (`.spud`) packs. Qwen4 models pair part 1 GGUF weights with a Spud v2 paged n-gram table (`.spudple`) converted from Q8_0.
+- **Direct GGUF loading** — Reads supported GGUF weights directly without conversion. For models that use an n-gram table, convert the table to Spud v2 format (`.spudple`) via script/tool (`spud-pack build-ple` or **Build PLE** in Spud Console), or download the pre-converted n-gram table.
 - **Desktop Console with zero-CLI setup** — Includes a built-in model catalog and SHA-256 verified downloader, memory estimator, file verifier, automatic first-run tuning (**Auto**), live throughput and memory dashboard, light/dark themes, English & Traditional Chinese (`zh-HK`) UI, and system tray background serving.
 - **Browser Chat & OpenAI-compatible API** — Open the built-in browser chat in one click or point external AI apps to `http://127.0.0.1:14938/v1` with optional LAN/Tailscale sharing and API key protection.
 - **Model-aware speculative decoding** — Supports optional speculative decoding paths (such as MTP and prompt lookup on supported models) to accelerate generation.
@@ -27,52 +67,8 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 | **GPU** | AMD `gfx1201` — Radeon RX 9070 XT (16 GB) tested; independent RX 9070 testing is pending. Other architectures are unsupported. |
 | **OS & CPU** | Windows 11 x64, CPU with AVX2 support, .NET Framework 4.8 or later. |
 | **Graphics Driver** | AMD driver providing a compatible HIP 7 runtime (tested with AMD driver `32.0.32029.2010` / HIP runtime `71726434`). |
-| **System RAM** | Depends on model and context length. The test system has **64 GB RAM**. Large MoE models such as NemoChonk Nano 95B require substantial system RAM—use **Models → Estimate memory** before loading. |
-| **Disk Space** | Model weights are downloaded separately. Allow at least **11 GiB** free space for the suggested starter model (Muse Glimmer 1.5 30B IQ3_XXS), plus room for the app and temporary files. |
-
----
-
-## Quick Start
-
-1. **Download and open Spud Console**
-   - Get the latest Windows build from [GitHub Releases](https://github.com/Potato-ClariST/Spud/releases/latest).
-   - **Installer (`.msi`)**: Install per user and open **Spud Console** from the Start menu.
-   - **Portable (`Portable.zip`)**: Extract the entire archive and launch `Spud-GUI.exe`. (You can run `Check-GPU.cmd` inside the extracted folder first to verify GPU compatibility.)
-   - *Note: Both release packages are currently unsigned.*
-
-2. **Download or open a model**
-   - On **Dashboard**, select **Get a model** and choose **Muse Glimmer 1.5 30B · IQ3_XXS** (`10.38 GiB`) as a quick first download.
-   - Review **Source and license**, then select **Prepare download**, **Choose folder**, and **Start download**. Spud downloads from the upstream publisher and verifies SHA-256 checksums automatically.
-   - Already have a [supported model](docs/models.md)? Select **Open model** or drag and drop a `.gguf` (or `.spud` v2 pack) onto the window.
-
-3. **Load and start the server**
-   - Open **Models**, verify that your GGUF file is selected, leave settings on **Auto**, and choose **Load and start**.
-   - File verification and first-time automatic tuning can take several minutes; tuned profiles are saved locally for subsequent launches.
-
-4. **Start chatting or connect your apps**
-   - Return to **Dashboard** and choose **Open browser Chat**. Try asking for three ideas for dinner.
-   - To connect an external OpenAI-compatible client, copy the API address from **Dashboard** (see [Connect an AI app](#openai-compatible-api)).
-
-> [!NOTE]
-> **Exiting Spud:** Closing the console window keeps the inference server (and any enabled network sharing) running in the background. To release memory, click **Stop** on the dashboard. To exit completely, right-click the Spud icon in the Windows system tray and choose **Stop server and exit**.
-
----
-
-## Tested Models
-
-All models below have been verified for Spud v0.1.0. Other quantizations of these model families may work, but are untested for this release. Review each publisher's model card and license before downloading.
-
-| Model & Quantization | Status & Use | Total Download | Example Plan *(RX 9070 XT / 64 GiB @ 256K, RAM / VRAM)* | Original GGUF | Converted Companion |
-| --- | --- | ---: | --- | --- | --- |
-| **Muse Glimmer 1.5 30B** · `IQ3_XXS` | Supported · Text chat | 10.38 GiB | `1.78 / 12.76 GiB` | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | None |
-| **Qwen4 35B A3B** · `UD-IQ4_XS` | **Recommended** · Text chat & coding | 39.45 GiB | `13.15 / 13.03 GiB` | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) |
-| **Qwen4 35B A3B** · `UD-Q4_K_XL` | Supported · Text chat & coding | 43.37 GiB | `17.14 / 13.03 GiB` | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) |
-| **NemoChonk Nano 95B A7B** · `GSQ-RCO IQ2_S` | Preview · Text chat | 31.71 GiB | `30.96 / 13.03 GiB` | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | None |
-
-> [!TIP]
-> **Qwen4 download note:** Download **only GGUF part 1 (`00001-of-00002`) and the matching `.spudple` table** in the same row, and **skip part 2**. Part 2 contains only the original 4-bit (`IQ4_NL`) n-gram table, which Spud replaces with a paged Spud v2 `.spudple` table converted from the 8-bit `Q8_0` source (hosted by Potato-ClariST). Place both files in the same folder, or select the table under **GGUF companions**. If you already have the raw `Q8_0` Engram file, you can also build the companion locally via **Build PLE**.
-
-Spud reads supported GGUF files directly and also opens existing Spud v2 (`.spud`) packs. See [docs/models.md](docs/models.md) for manual download details and file pairing rules.
+| **System RAM** | Depends on model and context length. The test system has **64 GB RAM**. Large MoE models require substantial system RAM—use **Models → Estimate memory** before loading. |
+| **Disk Space** | Model weights are downloaded separately. Allow at least **11 GiB** free space for the suggested starter model, plus room for the app and temporary files. |
 
 ---
 
@@ -122,7 +118,7 @@ For full Windows HIP builds (`Spud.cmd` / `Build-SpudPortable.ps1`), ROCm SDK se
 
 | Topic | Document |
 | --- | --- |
-| Models & Qwen4 companion files | [docs/models.md](docs/models.md) |
+| Supported models & per-model guides | [docs/models.md](docs/models.md) |
 | Configuration & Auto tuning | [docs/configuration.md](docs/configuration.md) |
 | OpenAI API connection | [docs/api.md](docs/api.md) |
 | Troubleshooting | [docs/troubleshooting.md](docs/troubleshooting.md) |

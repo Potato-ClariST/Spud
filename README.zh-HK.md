@@ -9,29 +9,6 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 
 ---
 
-## 核心特色
-
-- **原生 AMD `gfx1201` HIP 7 引擎** — 直接使用 Windows AMD 顯示卡驅動程式隨附的 HIP 執行時期，執行安裝版或可攜版時毋須另外安裝 ROCm 開發套件。
-- **自動 RAM + VRAM 混合駐留規劃** — 自動估算模型權重、KV 快取及暫存空間；即使大型 MoE 模型超出 16 GB 顯存，亦可將部分權重駐留於系統 RAM，同時由 GPU 負責運算。
-- **直接讀取 GGUF 及 Qwen4 分頁 Engram 附檔** — 毋須轉換即可直接載入支援的 GGUF 權重檔，同時相容既有的 Spud v2（`.spud`）模型包。Qwen4 模型會將第一分片 GGUF 與由 Q8_0 轉換而成的 Spud v2 分頁 n-gram 附檔（`.spudple`）配對使用。
-- **免終端機的桌面控制台（Spud Console）** — 內建模型目錄與 SHA-256 校驗下載器、記憶體用量估算、模型檔案驗證、首次啟動自動調校（**自動**）、即時效能與記憶體分佈儀表板、深／淺色外觀、英文及繁體中文（`zh-HK`）介面，以及系統匣背景常駐。
-- **內建瀏覽器對話與相容 OpenAI 的 API** — 一鍵開啟瀏覽器對話，或將其他 AI 應用程式連接至 `http://127.0.0.1:14938/v1`，並支援選用的區域網絡／Tailscale 分享及 API 金鑰保護。
-- **依模型啟用的推測解碼（Speculative Decoding）** — 針對支援的模型與請求提供推測解碼加速（例如 Qwen4 的 MTP 與提示詞查表等）。
-
----
-
-## 系統需求
-
-| 項目 | 需求說明 |
-| --- | --- |
-| **GPU** | AMD `gfx1201` — 已實測 Radeon RX 9070 XT（16 GB）；RX 9070 獨立測試尚待完成。不支援其他 GPU 架構。 |
-| **作業系統與 CPU** | Windows 11 x64、支援 AVX2 的處理器、.NET Framework 4.8 或更新版本。 |
-| **顯示卡驅動程式** | 提供相容 HIP 7 執行時期的 AMD 驅動程式（測試環境使用 AMD 驅動程式 `32.0.32029.2010` / HIP 執行時期 `71726434`）。 |
-| **系統 RAM** | 視模型大小及上下文容量而定。測試電腦配備 **64 GB RAM**。如 NemoChonk Nano 95B 等大型 MoE 模型需要充裕系統 RAM，載入前可先在 **模型 → 估算記憶體用量** 檢查。 |
-| **磁碟空間** | 模型權重另行下載。建議為首選入門模型（Muse Glimmer 1.5 30B IQ3_XXS）預留至少 **11 GiB** 可用空間，另計應用程式及暫存檔所需空間。 |
-
----
-
 ## 快速上手
 
 1. **下載並開啟 Spud Console**
@@ -40,10 +17,10 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
    - **可攜版（`Portable.zip`）**：完整解壓縮整個封存檔，再開啟 `Spud-GUI.exe`（可先執行資料夾內的 `Check-GPU.cmd` 檢查 GPU 相容性）。
    - *備註：上述兩種發佈檔案目前均未經數碼簽署。*
 
-2. **下載或開啟模型**
+2. **下載或開啟 GGUF 模型**
    - 在 **總覽** 頁面按 **下載模型**，選擇 **Muse Glimmer 1.5 30B · IQ3_XXS**（`10.38 GiB`）作為入門測試。
    - 查看 **來源及授權** 後，依次按 **加入下載清單**、**選擇資料夾** 及 **開始下載**。Spud 會從上游發佈來源下載並自動核對 SHA-256 校驗碼。
-   - 如已有[支援的模型](docs/models.md)，可按 **開啟模型** 或直接將 `.gguf`（或 `.spud` v2 模型包）拖放至視窗內。
+   - 如已有[支援的模型](docs/models.zh-HK.md)，可按 **開啟模型** 或直接將 `.gguf` 檔案拖放至視窗內。
 
 3. **載入並啟動伺服器**
    - 切換至 **模型** 頁面，確認已選取剛下載的 GGUF 檔案，將設定保持為 **自動**，再按 **載入並啟動**。
@@ -58,21 +35,40 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 
 ---
 
-## 已測試的支援模型
+## 支援模型
 
-以下模型均已於 Spud v0.1.0 完成測試。同系列的其他量化版本可能可用，但未經本版本測試。下載前請先查閱原發佈者的模型說明及授權條款。
+Spud 對 **Qwen4** 進行了**最深度優化**，其餘模型系列目前列作**部分支援**。各模型系列的已測試量化版本、下載連結、參考記憶體規劃及設定細節已獨立分頁存放於 [`docs/models/`](docs/models.zh-HK.md)：
 
-| 模型及量化版本 | 支援等級與用途 | 總下載大小 | 參考規劃 *(RX 9070 XT / 64 GiB · 256K，RAM / VRAM)* | 原始 GGUF 檔案 | 轉換後附檔 |
-| --- | --- | ---: | --- | --- | --- |
-| **Muse Glimmer 1.5 30B** · `IQ3_XXS` | 支援 · 文字對話 | 10.38 GiB | `1.78 / 12.76 GiB` | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | 無 |
-| **Qwen4 35B A3B** · `UD-IQ4_XS` | **推薦** · 文字對話及編程 | 39.45 GiB | `13.15 / 13.03 GiB` | Unsloth [第一分片](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 分頁表](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) |
-| **Qwen4 35B A3B** · `UD-Q4_K_XL` | 支援 · 文字對話及編程 | 43.37 GiB | `17.14 / 13.03 GiB` | Unsloth [第一分片](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 分頁表](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) |
-| **NemoChonk Nano 95B A7B** · `GSQ-RCO IQ2_S` | 預覽 · 文字對話 | 31.71 GiB | `30.96 / 13.03 GiB` | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | 無 |
+| 模型系列 | 支援程度 | 類型與用途 | N-gram 表 | 專屬指南 |
+| --- | --- | --- | --- | --- |
+| **Qwen4 35B A3B** | **最深度優化** *(推薦)* | MoE · 文字對話及編程 | 需要（`.spudple` — 下載或自行轉換） | [Qwen4 指南](docs/models/qwen4.zh-HK.md) |
+| **Muse Glimmer 1.5 30B** | 部分支援 | Dense · 文字對話 *(輕量入門)* | 不需要 | [Muse 指南](docs/models/muse.zh-HK.md) |
+| **NemoChonk Nano 95B A7B** | 部分支援 *(預覽)* | MoE · 文字對話 *(需高容量 RAM)* | 不需要 | [NemoChonk 指南](docs/models/nemochonk.zh-HK.md) |
 
-> [!TIP]
-> **Qwen4 下載須知：** 請**只下載同一列的 GGUF 第一分片（`00001-of-00002`）及對應的 `.spudple` 分頁表**，並**略過第二分片**。第二分片只包含原本的 4-bit（`IQ4_NL`）n-gram 表，Spud 會改用由 8-bit `Q8_0` 來源轉換、由 Potato-ClariST 託管的 Spud v2 `.spudple` 分頁表。請將兩個檔案放在同一資料夾，或在 **GGUF 附檔** 欄位手動選取。如你已持有原始 `Q8_0` Engram 檔案，亦可透過 **建立附檔** 於本機自行轉換。
+完整支援模型索引及通用規則請參閱 [docs/models.zh-HK.md](docs/models.zh-HK.md)。
 
-Spud 可直接讀取支援的 GGUF 權重，亦支援開啟既有的 Spud v2（`.spud`）模型包。手動下載方式及檔案配對說明請參閱 [docs/models.md](docs/models.md)。
+---
+
+## 核心特色
+
+- **原生 AMD `gfx1201` HIP 7 引擎** — 直接使用 Windows AMD 顯示卡驅動程式隨附的 HIP 執行時期，執行安裝版或可攜版時毋須另外安裝 ROCm 開發套件。
+- **自動 RAM + VRAM 混合駐留規劃** — 自動估算模型權重、KV 快取及暫存空間；即使大型 MoE 模型超出 16 GB 顯存，亦可將部分權重駐留於系統 RAM，同時由 GPU 負責運算。
+- **直接讀取 GGUF** — 毋須轉換即可直接載入支援的 GGUF 模型權重。若模型需要 n-gram 表，請透過工具／腳本（`spud-pack build-ple` 或 Spud Console 的 **建立附檔**）將其轉換為 Spud v2 分頁格式（`.spudple`），或下載已轉換的 n-gram 表。
+- **免終端機的桌面控制台（Spud Console）** — 內建模型目錄與 SHA-256 校驗下載器、記憶體用量估算、模型檔案驗證、首次啟動自動調校（**自動**）、即時效能與記憶體分佈儀表板、深／淺色外觀、英文及繁體中文（`zh-HK`）介面，以及系統匣背景常駐。
+- **內建瀏覽器對話與相容 OpenAI 的 API** — 一鍵開啟瀏覽器對話，或將其他 AI 應用程式連接至 `http://127.0.0.1:14938/v1`，並支援選用的區域網絡／Tailscale 分享及 API 金鑰保護。
+- **依模型啟用的推測解碼（Speculative Decoding）** — 針對支援的模型與請求提供推測解碼加速（例如 Qwen4 的 MTP 與提示詞查表等）。
+
+---
+
+## 系統需求
+
+| 項目 | 需求說明 |
+| --- | --- |
+| **GPU** | AMD `gfx1201` — 已實測 Radeon RX 9070 XT（16 GB）；RX 9070 獨立測試尚待完成。不支援其他 GPU 架構。 |
+| **作業系統與 CPU** | Windows 11 x64、支援 AVX2 的處理器、.NET Framework 4.8 或更新版本。 |
+| **顯示卡驅動程式** | 提供相容 HIP 7 執行時期的 AMD 驅動程式（測試環境使用 AMD 驅動程式 `32.0.32029.2010` / HIP 執行時期 `71726434`）。 |
+| **系統 RAM** | 視模型大小及上下文容量而定。測試電腦配備 **64 GB RAM**。大型 MoE 模型需要充裕系統 RAM，載入前可先在 **模型 → 估算記憶體用量** 檢查。 |
+| **磁碟空間** | 模型權重另行下載。建議為首選入門模型預留至少 **11 GiB** 可用空間，另計應用程式及暫存檔所需空間。 |
 
 ---
 
@@ -122,7 +118,7 @@ python -B scripts/review_source.py --public
 
 | 主題 | 文件連結 |
 | --- | --- |
-| 支援模型與 Qwen4 附檔說明 | [docs/models.md](docs/models.md) |
+| 支援模型總覽與分頁指南 | [docs/models.zh-HK.md](docs/models.zh-HK.md) |
 | 設定與自動調校說明 | [docs/configuration.md](docs/configuration.md) |
 | 連接 OpenAI 相容 API | [docs/api.md](docs/api.md) |
 | 疑難排解 | [docs/troubleshooting.md](docs/troubleshooting.md) |

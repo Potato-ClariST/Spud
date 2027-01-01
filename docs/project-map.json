@@ -10,7 +10,7 @@
       "crates/spud/src/resident/transformer/"
     ],
     "test": "crates/spud/src/resident/transformer/tests.rs",
-    "guide": "docs/models.md",
+    "guide": "docs/models/muse.md",
     "rule": "Layer owns SwiGLU and rotary positions; prefer reusing shared ops for projections."
   },
   "qwen4": {
@@ -26,7 +26,7 @@
       "crates/spud/src/resident/gqa/"
     ],
     "test": "crates/spud/src/resident/ple/tests.rs",
-    "guide": "docs/models.md",
+    "guide": "docs/models/qwen4.md",
     "rule": "Check PLE, routing and MTP; keep v2 pack and direct GGUF paths distinct."
   },
   "nano": {
@@ -42,7 +42,7 @@
       "crates/spud/src/ops/moe_nc/"
     ],
     "test": "crates/spud/src/resident/nemochonk/tests.rs",
-    "guide": "docs/models.md",
+    "guide": "docs/models/nemochonk.md",
     "rule": "Preserve ReLU^2, NoPE and expert ordering; verify actual residency when comparing."
   },
   "ffn": {

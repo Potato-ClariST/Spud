@@ -105,7 +105,10 @@ def collect(extra):
 # archive, machine-specific profiles and development timeline in the source repo.
 PUBLIC_GUIDES = {
     "README.md", "README.zh-HK.md", "CHANGELOG.md", "DEVELOPMENT.md", "CONTRIBUTING.md", "AGENTS.md",
-    "SECURITY.md", "THIRD_PARTY.md", "SUPPORT.md", "docs/models.md", "docs/api.md",
+    "SECURITY.md", "THIRD_PARTY.md", "SUPPORT.md", "docs/models.md", "docs/models.zh-HK.md",
+    "docs/models/muse.md", "docs/models/muse.zh-HK.md",
+    "docs/models/qwen4.md", "docs/models/qwen4.zh-HK.md",
+    "docs/models/nemochonk.md", "docs/models/nemochonk.zh-HK.md", "docs/api.md",
     "docs/architecture.md", "docs/benchmarks.md", "docs/troubleshooting.md",
     "docs/configuration.md", "docs/upstream-provenance.md", "docs/current.md",
     "docs/context-guide.md", "docs/handoff.md", "docs/project-map.json",

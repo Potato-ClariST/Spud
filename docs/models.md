@@ -1,26 +1,22 @@
-# Download a model
+# Supported Models
 
-**First time?** Select **Get a model** on the dashboard. Start with **Muse Glimmer IQ3_XXS**. Choose **Prepare download**, pick an empty folder and select **Start download**. Spud downloads the files from the sources below and checks their SHA-256 hashes. Leave automatic selection enabled.
+**English** | [繁體中文 (香港)](models.zh-HK.md)
 
-## Tested text models
+**First time?** Select **Get a model** on the Spud Console dashboard and start with **Muse Glimmer 1.5 30B · IQ3_XXS**. Choose **Prepare download**, pick an empty folder, and select **Start download**. Spud downloads files from upstream sources and verifies their SHA-256 hashes automatically.
 
-Use the links below to download manually from Hugging Face. Select **Download** on each file page. Keep original filenames and put each model in its own folder. Other quantizations of these models may work but are untested for this release.
+## Model families
 
-| Model and quantization | Original GGUF files | Converted n-gram table | Total download |
-| --- | --- | --- | ---: |
-| Muse Glimmer 1.5 30B IQ3_XXS | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | None | 10.38 GiB |
-| Qwen4 35B A3B UD-IQ4_XS | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) | 39.45 GiB |
-| Qwen4 35B A3B UD-Q4_K_XL | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) | 43.37 GiB |
-| NemoChonk Nano 95B A7B GSQ-RCO IQ2_S (preview) | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | None | 31.71 GiB |
+Spud is **most deeply optimized for Qwen4**; other model families below have **partial support**. Each model family has its own guide covering tested quantizations, direct download links, example memory plans, and setup rules:
 
-Review the publisher's model card and license before downloading. Allow additional space for Windows and temporary files. Use **Models → Estimate memory** to check your PC. Nano needs substantial system RAM.
+| Model family | Support level | Architecture & use | N-gram table | Guide |
+| --- | --- | --- | --- | --- |
+| **Qwen4 35B A3B** | **Deeply optimized** *(Recommended)* | MoE · Text chat & coding | Required (Spud v2 `.spudple` — download or convert via `spud-pack build-ple`) | [docs/models/qwen4.md](models/qwen4.md) |
+| **Muse Glimmer 1.5 30B** | Partial support | Dense · Text chat *(quick starter)* | Not required | [docs/models/muse.md](models/muse.md) |
+| **NemoChonk Nano 95B A7B** | Partial support *(Preview)* | MoE · Text chat *(high RAM)* | Not required | [docs/models/nemochonk.md](models/nemochonk.md) |
 
-## Open your files
+## General notes
 
-For **Muse** or **Nano**, open the single GGUF in **Models**. Leave GGUF companions blank for text chat.
-
-For **Qwen4**, download **only part 1 and the converted table** in the same row. Open the GGUF named `00001-of-00002`. Skip part 2. It contains only the original 4-bit (IQ4_NL) n-gram table. The `.spudple` in the table above replaces it with a paged table converted from the 8-bit Q8_0 source. Spud Console looks for the matching `.spudple` in the same folder. You can also select it under **GGUF companions**.
-
-Spud reads the model weights directly from GGUF. The Engram n-gram table uses Spud v2 paging. Only this converted table comes from Potato-ClariST. Both rows use the same table data, so you can reuse an existing verified table by selecting it manually. If you have the raw Q8_0 Engram table, choose **Build PLE** and allow another 20.35 GiB. Keep the generated `.spudple.json` receipt with the table.
-
-Already have a Spud v2 pack? Choose the **Spud v2** file filter and open the `.spud` file. Keep its matching `.spudple` beside it.
+- **Direct GGUF loading:** Spud reads supported GGUF weights directly without converting the main model. Keep original filenames and place each model in its own folder.
+- **N-gram tables:** Models that use an Engram n-gram table require the table in Spud v2 paged format (`.spudple`). Download the pre-converted table listed in the model guide, or convert a raw `Q8_0` table locally via **Build PLE** in Spud Console or `spud-pack build-ple`.
+- **Memory & licensing:** Review each publisher's model card and license before downloading. Allow additional disk space for Windows and temporary files, and use **Models → Estimate memory** to verify your PC fits the chosen context length.
+- **Other quantizations:** Other quantizations of these model families may work, but are untested for v0.1.0.

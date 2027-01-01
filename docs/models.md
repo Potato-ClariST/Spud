@@ -6,13 +6,13 @@
 
 ## Model families
 
-Spud is **most deeply optimized for Qwen4**; other model families below have **partial support**. Each model family has its own guide covering tested quantizations, direct download links, example memory plans, and setup rules:
+Spud is **most deeply optimized for Qwen4** (**Supported**); the other model families below are currently in **Preview**. Each model family has its own guide covering tested quantizations, direct download links, example memory plans, and setup rules:
 
 | Model family | Support level | Architecture & use | N-gram table | Guide |
 | --- | --- | --- | --- | --- |
-| **Qwen4 35B A3B** | **Deeply optimized** *(Recommended)* | MoE · Text chat & coding | Required (Spud v2 `.spudple` — download or convert via `spud-pack build-ple`) | [docs/models/qwen4.md](models/qwen4.md) |
-| **Muse Glimmer 1.5 30B** | Partial support | Dense · Text chat *(quick starter)* | Not required | [docs/models/muse.md](models/muse.md) |
-| **NemoChonk Nano 95B A7B** | Partial support *(Preview)* | MoE · Text chat *(high RAM)* | Not required | [docs/models/nemochonk.md](models/nemochonk.md) |
+| **Qwen4 35B A3B** | **Supported** *(Recommended)* | MoE · Text chat & coding | Required (Spud v2 `.spudple` — download or convert via `spud-pack build-ple`) | [docs/models/qwen4.md](models/qwen4.md) |
+| **Muse Glimmer 1.5 30B** | Preview | Dense · Text chat *(quick starter)* | Not required | [docs/models/muse.md](models/muse.md) |
+| **NemoChonk Nano 95B A7B** | Preview | MoE · Text chat *(high RAM)* | Not required | [docs/models/nemochonk.md](models/nemochonk.md) |
 
 ## General notes
 

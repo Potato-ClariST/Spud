@@ -47,7 +47,7 @@ impl Layout {
 
     pub fn target(&self, rt: &Runtime, protect: usize) -> (Vec<Span>, usize) {
         let mut slots = Vec::new();
-        for &kv in &rt.cache.kv {
+        for &kv in rt.cache.kv.iter().filter(|_| rt.cache.basin.is_none()) {
             slots.extend(self.slots(kv, protect * rt.cache.values.row_bytes()));
         }
         let kv = slots.len();

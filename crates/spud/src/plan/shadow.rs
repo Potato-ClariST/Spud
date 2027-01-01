@@ -105,7 +105,18 @@ pub(super) fn audit(
     } else {
         (versions, dflash_gpu)
     };
-    let target_cache = cache(ctx, p.kernels.kv_v)?;
+    let mut target_cache = cache(ctx, p.kernels.kv_v)?;
+    let mut paging = 0;
+    if p.reserve.basin_host != 0 {
+        ensure!(
+            p.kernels.kv_v == KvValue::Q8 && ctx > basin::HOT as u64 && ctx <= basin::CTX as u64
+        );
+        ensure!(p.reserve.basin_host == basin::host(ctx));
+        let local = cache(basin::LOCAL as u64, KvValue::Q8)?;
+        target_cache.key = local.key;
+        target_cache.value = local.value;
+        paging = ctx * basin::ROW as u64 + 10 * basin::STATE as u64;
+    }
     let low = p.mirror_from.unwrap_or(p.gpu_experts);
     ensure!(low <= p.gpu_experts && p.gpu_experts <= LAYERS * EXPERTS as usize);
     for row in &mut layers {
@@ -143,7 +154,7 @@ pub(super) fn audit(
     let key = total(|l| l.cache.key)?;
     let value = total(|l| l.cache.value)?;
     let (q8, q4, nvfp4) = match p.kernels.kv_v {
-        KvValue::Q8 => (sum([key, value])?, 0, 0),
+        KvValue::Q8 => (sum([key, value, paging])?, 0, 0),
         KvValue::Q4 => (key, value, 0),
         KvValue::Nvfp4 => (0, 0, sum([key, value])?),
     };
@@ -192,6 +203,7 @@ pub(super) fn audit(
         ),
         ("experts", gpu),
         ("kv", sum([key, value])?),
+        ("basin_stage_and_state", paging),
         ("index", index),
         ("recurrence", recurrence),
         ("convolution", convolution),
@@ -243,6 +255,7 @@ pub(super) fn audit(
             pinned_exchange,
             mailbox,
             status,
+            r.basin_host,
             r.host_staging,
             p.spill_host,
         ])?;
@@ -258,6 +271,7 @@ pub(super) fn audit(
         .checked_sub(sum([
             pinned_exchange,
             mailbox,
+            r.basin_host,
             r.host_staging,
             p.spill_host,
             r.vision_host,
@@ -270,6 +284,7 @@ pub(super) fn audit(
         ("pinned_exchange", pinned_exchange),
         ("optional_mapped_mailbox", mailbox),
         ("pinned_staging", r.host_staging),
+        ("pinned_target_kv", r.basin_host),
         ("spill_upload", p.spill_host),
         ("vision", r.vision_host),
         ("other_scratch_and_headroom", host_other),

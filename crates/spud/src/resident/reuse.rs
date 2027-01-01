@@ -59,6 +59,9 @@ impl Runtime {
     // those already written. None of these views may outlive prefill.
     pub(super) fn prefill_storage(&self, end: usize) -> Option<Group> {
         let t = self.tile;
+        if self.cache.basin.is_some() {
+            return None;
+        }
         let schedule = self.gpu.policy.reuse_prefill?;
         if !self.gpu.policy.gpu_prompt_groups
             || self.stream.is_none()

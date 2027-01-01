@@ -43,6 +43,44 @@ impl Runtime {
         )
     }
 
+    /// Prefer one loan for the whole prompt. When the final KV rows would
+    /// overlap the workspace, borrow only for a bounded prefix.
+    /// Price both phases, including the last partial tile after restoration.
+    pub(super) fn prefill_loan(&mut self, n: usize) -> Result<Option<(usize, Saved)>> {
+        let Some(pool) = self.prompt_pool else {
+            return Ok(None);
+        };
+        if let Some(saved) = self.begin_prompt_loan(n)? {
+            return Ok(Some((n - 1, saved)));
+        }
+        if n <= self.cache.ctx / 2 || n > self.cache.ctx {
+            return Ok(None);
+        }
+        let rows = n - 1;
+        let mut best = rows.div_ceil(self.tile);
+        let mut prefix = 0;
+        // Expansion needs two disjoint views of every compacted bank.
+        let step = plan::MAX_TILE as usize;
+        for blocks in (1..=self.cache.ctx / 2 / step).rev() {
+            let Some(layout) = self.wider_tile(pool, blocks * step) else {
+                continue;
+            };
+            let len = blocks * step;
+            let tiles = len.div_ceil(layout.tile) + (rows - len).div_ceil(self.tile);
+            if tiles < best {
+                best = tiles;
+                prefix = len;
+            }
+            if layout.tile == step {
+                break;
+            }
+        }
+        if prefix == 0 {
+            return Ok(None);
+        }
+        Ok(self.begin_prompt_loan(prefix)?.map(|saved| (prefix, saved)))
+    }
+
     pub(super) fn begin_prompt_loan(&mut self, n: usize) -> Result<Option<Saved>> {
         let Some(pool) = self.prompt_pool else {
             return Ok(None);

@@ -200,9 +200,26 @@ impl Worker {
                 eprintln!("{reason}. Try fewer GPU experts and compare decode speed.");
                 return Ok(worker);
             }
-            // Give up scratch if the RAM guard would prevent the required
-            // offload, or if the read probe found a slow region.
+            let tensors = &worker.pack.inventory.tensors;
+            let floor = plan::host_floor(tensors, count, available)?;
+            // Near a full context the KV tails can no longer widen a prompt or
+            // hold many decode experts. Preserve the wide scratch used by both.
+            // A slow probe makes reported headroom unreliable, so try restoring
+            // the full reserve once, priced in whole expert triples.
+            let wide_retry = if !healthy
+                && deficit == 0
+                && reloads == 0
+                && options.allow_smaller_tile
+                && worker.rt.tile > plan::BASE_TILE as usize
+                && let Some(bytes) = pressure.reload_bytes(0)
+            {
+                let next = plan::release(tensors, count, bytes)?;
+                (next > 0 && next >= floor && next < count).then_some(next)
+            } else {
+                None
+            };
             if reloads < 3
+                && wide_retry.is_none()
                 && ((!healthy && deficit == 0) || tight.is_some_and(|bytes| bytes > available))
                 && options.try_smaller_tile()
             {
@@ -223,15 +240,13 @@ impl Worker {
             if deficit > available {
                 guard(&live, worker.headroom)?;
             }
-            let tensors = &worker.pack.inventory.tensors;
-            let floor = plan::host_floor(tensors, count, available)?;
             let next = match tight {
                 // A small margin alone keeps the tile and releases just enough experts.
                 Some(bytes) if healthy || deficit > 0 => {
                     let next = plan::release(tensors, count, bytes)?.max(floor);
                     (reloads < 3 && next < count).then_some(next)
                 }
-                _ => next_placement(count, floor, reloads),
+                _ => wide_retry.or_else(|| next_placement(count, floor, reloads)),
             };
             let Some(next) = next else {
                 eprintln!(
@@ -294,6 +309,13 @@ impl Worker {
             }
             match Runtime::load(gpu, &pack, &plan, limits.ctx as usize, threads) {
                 Ok(rt) => break (rt, plan, encoder, spare),
+                Err(e)
+                    if plan.reserve.basin_host != 0
+                        && e.is::<crate::resident::gpu::PinExhausted>() =>
+                {
+                    options.limits.no_basin = true;
+                    eprintln!("Cannot pin KV suffix. Retrying with resident KV. {e:#}");
+                }
                 Err(e)
                     if e.is::<crate::resident::gpu::PinExhausted>()
                         && *reloads < 3

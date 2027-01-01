@@ -184,6 +184,7 @@ pub(super) fn calculate(
         planner.fixed = None;
         p = place(&mut planner);
     }
+    p = basin::select(&planner, options, depth, p);
     p = planner.finish(p, options, options.ctx, end, serving)?;
     // Only the plan CLI and rejected requests consume the JSON report.
     if print.is_none() && p.fits() {

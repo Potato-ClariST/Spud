@@ -368,11 +368,13 @@ impl Options {
     ) -> Result<T> {
         loop {
             let fixed = self.limits.gpu_experts;
+            self.limits.basin_retry = fixed.is_none() && self.auto_gpu_experts.is_some();
             if self.auto_prefill && self.limits.prefill_chunk > plan::BASE_TILE {
                 self.limits.gpu_experts = self.auto_gpu_experts;
             }
             let result = check(self);
             self.limits.gpu_experts = fixed;
+            self.limits.basin_retry = false;
             match result {
                 Err(e) if self.shed_loan(&e) => {
                     eprintln!("Planning without the prompt loan. {e}");

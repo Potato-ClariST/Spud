@@ -106,6 +106,8 @@ pub(crate) fn release(tensors: &[Tensor], current: usize, bytes: u64) -> Result<
 pub struct Reserve {
     pub prefill_tile: u64,
     pub kv_q8: u64,
+    /// Pinned target KV suffix included in host_scratch and shared usage.
+    pub basin_host: u64,
     pub kv_q4: u64,
     pub kv_nvfp4: u64,
     pub index: u64,

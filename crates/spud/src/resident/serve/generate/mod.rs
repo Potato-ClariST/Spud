@@ -472,10 +472,16 @@ impl Worker {
         report["prefill_reused_triples"] = groups[1].into();
         report["prefill_reused_quads"] = groups[2].into();
         report["host_headroom"] = headroom.into();
+        report["basin_kv"] = self.rt.cache.basin.is_some().into();
         // Emit the complete inference record before the terminal frame. A
         // client can shut down the server as soon as it receives that frame.
         reply.publish_report(&mut report);
         self.note(format_args!("Metrics {report}"));
+        if let Some(b) = &self.rt.cache.basin
+            && std::env::var_os("SPUD_BASIN_STATS").is_some()
+        {
+            b.statistics();
+        }
         reply.finish(
             n,
             cached,

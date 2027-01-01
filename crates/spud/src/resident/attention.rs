@@ -231,7 +231,11 @@ impl Ops<'_> {
         let fp32 = cache.fp32;
         #[cfg(not(test))]
         let fp32 = false;
-        if fp32 {
+        let mut bank = cache.kv[index];
+        if let Some(b) = &cache.basin {
+            ensure!(!fp32 && cache.values == plan::KvValue::Q8);
+            bank = b.store(g, index, bank, kv, start, n)?;
+        } else if fp32 {
             ensure!(
                 n == 1 && start < cache.kv[index].size() / 4096,
                 "FP32 diagnostic capacity"
@@ -276,6 +280,7 @@ impl Ops<'_> {
         let gqa = g.quant.is_some() && !fp32;
         #[cfg(test)]
         let gqa = gqa && !g.policy.scalar_attention;
+        ensure!(cache.basin.is_none() || gqa);
         if dense > 0 {
             #[cfg(test)]
             if let Some(sel) = &cache.selection {
@@ -454,13 +459,18 @@ impl Ops<'_> {
             } else {
                 Output::Rows(y)
             };
+            let paged = if let Some(b) = &cache.basin {
+                b.remap(g, index, bank, positions, start, n)?
+            } else {
+                false
+            };
             Gqa8 {
                 format: cache.values,
                 first: self.pos + 1,
                 rows: n,
                 dense_rows: dense,
             }
-            .launch(g, query, cache.kv[index], positions, workspace, output)?;
+            .launch_physical(g, query, bank, positions, workspace, output, paged)?;
             if let Some(projection) = projection {
                 return projection.product16(g, y, self.output, n);
             }

@@ -7,4 +7,6 @@ Start with **Auto** in **Models**. Spud checks available memory and can save tun
 - **Model Placement** shows where the engine stores the weights. Windows, temporary buffers and the conversation cache need additional memory. Seeing weights in RAM is normal.
 - **Server settings** lets you change the language, port and access rules. Keep access local unless you intend to share the server. Review [privacy and network settings](../SECURITY.md) first.
 
+With Qwen4, leave **Auto** on for long conversations. When loading an MTP-2 model with a Q8 cache, Spud can keep part of the conversation cache in RAM using BasinKV. This frees video memory for more model weights. Spud checks the selected context size and available memory at load time and keeps the same layout for short and long questions. A fixed GPU expert count keeps the cache on the GPU.
+
 To release memory, choose **Stop**. To close the app as well, choose **Stop server and exit** from its system tray menu.

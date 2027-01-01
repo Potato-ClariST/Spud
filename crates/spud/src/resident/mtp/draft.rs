@@ -14,6 +14,7 @@ impl Draft {
         let pending = rt.gpu.alloc(512)?;
         pending.clear()?;
         let cache = Cache {
+            basin: None,
             values: plan::KvValue::Q8,
             mutable: Some(pending),
             pending,

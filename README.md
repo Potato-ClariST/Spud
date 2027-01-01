@@ -5,7 +5,7 @@
 Spud is a local LLM inference engine and desktop console (**Spud Console**) for Windows, built natively for **AMD RDNA 4 (`gfx1201`)**. Download a supported GGUF model, launch an OpenAI-compatible local server, and start chatting in your browser without touching a terminal.
 
 > [!IMPORTANT]
-> **Hardware scope (v0.1.0):** Spud is built **only for AMD `gfx1201` GPUs**. It has been tested on **Radeon RX 9070 XT (16 GB)**; independent RX 9070 testing is pending. Other GPU architectures are unsupported.
+> **Hardware scope (v0.1.1):** Spud is built **only for AMD `gfx1201` GPUs**. It has been tested on **Radeon RX 9070 XT (16 GB)**; independent RX 9070 testing is pending. Other GPU architectures are unsupported.
 
 ---
 

@@ -5,7 +5,7 @@
 Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語言模型（LLM）推理引擎及桌面控制台（**Spud Console**）。毋須開啟終端機，即可在圖形介面下載支援的 GGUF 模型、啟動相容 OpenAI 的本機伺服器，並即時在瀏覽器展開對話。
 
 > [!IMPORTANT]
-> **硬件支援範圍（v0.1.0）：** Spud **僅支援 AMD `gfx1201` GPU**。目前已在 **Radeon RX 9070 XT（16 GB）** 完成測試，RX 9070 的獨立測試尚待完成，不支援其他 GPU 架構。
+> **硬件支援範圍（v0.1.1）：** Spud **僅支援 AMD `gfx1201` GPU**。目前已在 **Radeon RX 9070 XT（16 GB）** 完成測試，RX 9070 的獨立測試尚待完成，不支援其他 GPU 架構。
 
 ---
 

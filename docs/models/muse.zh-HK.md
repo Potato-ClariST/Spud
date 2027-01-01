@@ -12,7 +12,7 @@
 | --- | --- | --- | ---: | --- |
 | `IQ3_XXS` | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | 無 | 10.38 GiB | `1.78 / 12.76 GiB` |
 
-同模型的其他量化版本可能可用，但未經 v0.1.0 測試。下載前請查閱原發佈者的模型說明及授權條款（`Apache-2.0`）。
+同模型的其他量化版本可能可用，但未經 v0.1.1 測試。下載前請查閱原發佈者的模型說明及授權條款（`Apache-2.0`）。
 
 ## 設定說明
 

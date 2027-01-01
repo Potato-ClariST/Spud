@@ -176,7 +176,12 @@ __device__ void qsa_clock_alloc_victims_block(
 // Reserve distinct tail rows per query and invalidate rewritten pages.
 namespace mtp_basin {
 constexpr U HOT = 36864, SLOTS = 2048, POOLS = (262144-HOT)/4;
-constexpr U TOP = 512, WIDTH = 3, ROW4 = 68;
+constexpr U TOP = 512, ROW4 = 68;
+#ifdef SPUD_BASIN_FOUR
+constexpr U WIDTH = 4;
+#else
+constexpr U WIDTH = 3;
+#endif
 struct State {
     U hits, misses, prefix, tail, count, rewind;
     int hand, owner[SLOTS], slot[POOLS], missed[WIDTH*TOP], victims[WIDTH*TOP];

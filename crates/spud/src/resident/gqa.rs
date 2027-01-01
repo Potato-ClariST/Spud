@@ -110,7 +110,7 @@ impl Gqa8 {
         let len = n * QUERY_HEADS * splits * PARTIAL;
         let tokens = if paged {
             ensure!(
-                n <= 3
+                n <= crate::plan::basin::WIDTH
                     && self.dense_rows == 0
                     && self.first as usize > crate::plan::basin::HOT
                     && self.format == crate::plan::KvValue::Q8

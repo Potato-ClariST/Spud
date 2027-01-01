@@ -22,6 +22,8 @@ dflash-eval = ["hip", "dep:half"]
 dflash-wide = ["dflash-eval"]
 # Offline depth evaluation only. Adds timing and counter samples to server logs.
 t3-trace = ["hip"]
+# Research build only. Keep four-row Qwen4 verification on paged KV.
+basin-four = ["hip"]
 
 [dependencies]
 half = { version = "2", optional = true }

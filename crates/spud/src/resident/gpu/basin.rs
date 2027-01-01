@@ -1,7 +1,7 @@
 //! Qwen4 target KV only. The draft and the FP32 index stay resident.
 //! The mapped suffix is authoritative. CLOCK copies are disposable.
 use super::*;
-use crate::plan::basin::{CTX, HOT, LOCAL, ROW, STATE};
+use crate::plan::basin::{CTX, HOT, LOCAL, ROW, STATE, WIDTH};
 use std::cell::Cell;
 
 struct Layer {
@@ -21,7 +21,7 @@ pub(in crate::resident) struct Basin {
 }
 
 fn staged(start: usize, n: usize) -> bool {
-    start + n > HOT && (start < HOT || n > 3)
+    start + n > HOT && (start < HOT || n > WIDTH)
 }
 
 impl Basin {
@@ -149,7 +149,7 @@ impl Basin {
         start: usize,
         n: usize,
     ) -> Result<bool> {
-        if start < HOT || n > 3 {
+        if start < HOT || n > WIDTH {
             return Ok(false);
         }
         ensure!(
@@ -231,5 +231,82 @@ impl Drop for Basin {
                 hipEventDestroy(self.ready);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staging_boundary() {
+        assert!(!staged(HOT - WIDTH, WIDTH));
+        assert!(staged(HOT - 1, WIDTH));
+        assert!(!staged(HOT, WIDTH));
+        assert!(staged(HOT, WIDTH + 1));
+        assert!(!staged(CTX - WIDTH, WIDTH));
+        assert_eq!(LOCAL - HOT, 4 * (2048 + WIDTH));
+    }
+
+    #[cfg(feature = "basin-four")]
+    #[test]
+    #[ignore = "native gfx1201, four full disjoint selector rows and rollback"]
+    fn basin_four_rewind() -> Result<()> {
+        let mut g = Gpu::open()?;
+        let mut basin = Basin::new(&mut g, 65536)?;
+        let local = g.alloc(LOCAL * ROW)?;
+        let ids = g.alloc(4 * 2052 * 4)?;
+        let mut shadow = vec![0u8; LOCAL * ROW];
+        let mut source = vec![0u8; 9000 * ROW];
+        for (i, b) in source.chunks_exact_mut(4).enumerate() {
+            b.copy_from_slice(&(i as u32).to_le_bytes());
+        }
+        basin.layers[0].host.bytes()[..source.len()].copy_from_slice(&source);
+        // Window one pins all 2048 slots. Each subsequent window revises
+        // the last rejected rows, with every possible tail length.
+        let mut prev = 0;
+        for turn in 0..9 {
+            let start = HOT + 8192 + turn;
+            if turn > 0 {
+                let a = (start - HOT) * ROW;
+                let b = (prev - HOT) * ROW;
+                source[a..b].fill(turn as u8);
+                basin.layers[0].host.bytes()[a..b].copy_from_slice(&source[a..b]);
+            }
+            let mut indices = vec![0u32; 4 * 2052];
+            for q in 0..4 {
+                let end = start + q + 1;
+                let first = HOT + 2048 * q + (end / 4 * 4 - HOT - 8192);
+                for j in 0..2048 {
+                    indices[q * 2052 + j] = (first + j) as u32;
+                }
+                for j in 0..end % 4 {
+                    indices[q * 2052 + 2048 + j] = (end / 4 * 4 + j) as u32;
+                }
+            }
+            ids.upload(&indices)?;
+            ensure!(basin.remap(&g, 0, local, ids, start, 4)?);
+            let mut physical = vec![0u32; indices.len()];
+            ids.read(&mut physical)?;
+            local.read(&mut shadow)?;
+            for q in 0..4 {
+                ensure!(physical[q * 2052 + 2051] == 0);
+                for j in 0..2048 + (start + q + 1) % 4 {
+                    let pos = q * 2052 + j;
+                    let dst = physical[pos] as usize;
+                    ensure!((HOT..LOCAL).contains(&dst));
+                    let src = (indices[pos] as usize - HOT) * ROW;
+                    ensure!(
+                        shadow[dst * ROW..(dst + 1) * ROW] == source[src..src + ROW],
+                        "bad remap {turn} {q} {j}"
+                    );
+                }
+            }
+            prev = start + 4;
+        }
+        let mut counts = [0u32; 6];
+        basin.layers[0].state.read(&mut counts)?;
+        ensure!(counts[0] > 0 && counts[1] >= 2048 && counts[5] > 0);
+        Ok(())
     }
 }

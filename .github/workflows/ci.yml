@@ -201,7 +201,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Run offline Python test suites (p0, p1, p3, s2, s8)
         run: |
@@ -247,7 +247,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: |
           uv venv --python 3.12 "$RUNNER_TEMP/repomap"
           uv pip install --python "$RUNNER_TEMP/repomap" -r scripts/requirements-repomap.txt

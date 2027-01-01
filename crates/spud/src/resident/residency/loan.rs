@@ -12,25 +12,6 @@ struct RefreshPlan<'a> {
 }
 
 impl Runtime {
-    pub(in crate::resident) fn recalled_scratch_bytes(&self) -> usize {
-        self.loan
-            .as_ref()
-            .map_or(self.scratch.size(), |loan| loan.scratch.size())
-    }
-
-    pub(in crate::resident) fn recall(&mut self) -> Result<()> {
-        if let Some(loan) = &self.loan {
-            if let Some(refresh) = &loan.refresh {
-                refresh.wait_on_compute()?;
-            }
-            self.gpu.sync_compute()?;
-            self.scratch = loan.scratch;
-            self.gpu.quant = Some(loan.quant);
-            self.loan = None;
-        }
-        Ok(())
-    }
-
     #[cfg(test)]
     pub(in crate::resident) fn lend(&mut self, counts: &[Vec<u32>], end: usize) -> Result<Copies> {
         self.lend_cached(counts, end, &CacheSlots::new(), end)

@@ -13,7 +13,7 @@
 | `UD-IQ4_XS` | **推薦** | Unsloth [第一分片](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 分頁表](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) | 39.45 GiB | `13.15 / 13.03 GiB` |
 | `UD-Q4_K_XL` | 支援 | Unsloth [第一分片](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 分頁表](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) | 43.37 GiB | `17.14 / 13.03 GiB` |
 
-同模型的其他量化版本可能可用，但未經 v0.1.0 測試。下載前請查閱原發佈者的模型說明及授權條款（`Apache-2.0`）。
+同模型的其他量化版本可能可用，但未經 v0.1.1 測試。下載前請查閱原發佈者的模型說明及授權條款（`Apache-2.0`）。
 
 ## 下載與配對規則
 

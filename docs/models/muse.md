@@ -12,7 +12,7 @@ Dense text chat model family supported via direct GGUF loading. Useful as a ligh
 | --- | --- | --- | ---: | --- |
 | `IQ3_XXS` | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | None | 10.38 GiB | `1.78 / 12.76 GiB` |
 
-Other quantizations of this model may work but are untested for v0.1.0. Review the publisher's model card and license (`Apache-2.0`) before downloading.
+Other quantizations of this model may work but are untested for v0.1.1. Review the publisher's model card and license (`Apache-2.0`) before downloading.
 
 ## Setup notes
 

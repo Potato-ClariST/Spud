@@ -986,7 +986,7 @@ dependencies = [
 
 [[package]]
 name = "spud"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1020,7 +1020,7 @@ dependencies = [
 
 [[package]]
 name = "spud-bench"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "spud-chat"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "spud-control"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "getrandom",
@@ -1069,7 +1069,7 @@ dependencies = [
 
 [[package]]
 name = "spud-format"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "hex",
@@ -1080,7 +1080,7 @@ dependencies = [
 
 [[package]]
 name = "spud-gguf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1091,11 +1091,11 @@ dependencies = [
 
 [[package]]
 name = "spud-hip-smoke"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "spud-pack"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "spud-reference"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "half",

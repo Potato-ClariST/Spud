@@ -19,4 +19,4 @@ Spud is **most deeply optimized for Qwen4** (**Supported**); the other model fam
 - **Direct GGUF loading:** Spud reads supported GGUF weights directly without converting the main model. Keep original filenames and place each model in its own folder.
 - **N-gram tables:** Models that use an Engram n-gram table require the table in Spud v2 paged format (`.spudple`). Download the pre-converted table listed in the model guide, or convert a raw `Q8_0` table locally via **Build PLE** in Spud Console or `spud-pack build-ple`.
 - **Memory & licensing:** Review each publisher's model card and license before downloading. Allow additional disk space for Windows and temporary files, and use **Models → Estimate memory** to verify your PC fits the chosen context length.
-- **Other quantizations:** Other quantizations of these model families may work, but are untested for v0.1.0.
+- **Other quantizations:** Other quantizations of these model families may work, but are untested for v0.1.1.

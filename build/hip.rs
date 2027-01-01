@@ -114,6 +114,9 @@ pub fn compile(kernel: &str, host: &str) {
             command.arg("-DSPUD_TEST");
         }
         if kernel == "gemv.hip" {
+            if env::var_os("CARGO_FEATURE_BASIN_FOUR").is_some() {
+                command.arg("-DSPUD_BASIN_FOUR");
+            }
             if env::var_os("CARGO_FEATURE_REPLAY").is_some() {
                 command.arg("-DSPUD_REPLAY");
             }

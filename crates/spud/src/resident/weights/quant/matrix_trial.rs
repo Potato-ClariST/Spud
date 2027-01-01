@@ -70,6 +70,9 @@ pub(in crate::resident) struct MatrixTrial {
     pub chain: bool,
     pub merge: bool,
     pub sample: bool,
+    pub third20: bool,
+    pub stage_cache: bool,
+    pub draft_core: Option<usize>,
 }
 
 impl MatrixTrial {
@@ -103,6 +106,12 @@ impl MatrixTrial {
         let mut flags = Self::default();
         for mode in value.split(',') {
             match mode {
+                "third20" => flags.third20 = true,
+                "stage-cache" => flags.stage_cache = true,
+                "core8" | "core16" => {
+                    ensure!(flags.draft_core.is_none(), "choose one indexed core");
+                    flags.draft_core = Some(mode[4..].parse::<usize>()? * 1024);
+                }
                 "verify-adapt" => flags.adapt = true,
                 "verify-keep" => flags.verify.keep = true,
                 "verify-stable" => flags.verify.stable = true,
@@ -226,6 +235,11 @@ impl MatrixTrial {
                 || flags.verify.lru
                 || (flags.recent && flags.read_ways == 32),
             "two banks require a recency policy"
+        );
+        ensure!(
+            !flags.stage_cache
+                || (cfg!(feature = "basin-four") && flags.window_formats && flags.read_ways == 0),
+            "stage-cache requires basin-four and window-formats without single-row reads"
         );
         Ok(flags)
     }
@@ -415,6 +429,22 @@ fn bounded_panel_and_row_dispatch() {
     assert!(t.prompt(IQ3_S, [4096, 6655], 128).is_none());
     assert!(t.prompt(IQ3_XXS, [4096, 8192], 127).is_none());
     assert!(t.prompt(IQ4_XS, [4096, 8192], 128).is_none());
+}
+
+#[test]
+fn adaptive_trials_require_explicit_selection() -> Result<()> {
+    let defaults = MatrixTrial::default();
+    assert!(!defaults.third20 && !defaults.stage_cache && defaults.draft_core.is_none());
+    assert!(MatrixTrial::parse("stage-cache").is_err());
+    assert!(MatrixTrial::parse("core8,core16").is_err());
+    let p = MatrixTrial::parse("window-formats,move128,third20,core8")?;
+    assert!(p.third20 && !p.stage_cache && p.draft_core == Some(8192));
+    assert_eq!(p.verify.promotion, 128);
+    assert_eq!(
+        MatrixTrial::parse("window-formats,stage-cache").is_ok(),
+        cfg!(feature = "basin-four")
+    );
+    Ok(())
 }
 
 #[test]

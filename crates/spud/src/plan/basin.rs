@@ -5,7 +5,8 @@ use super::*;
 // supported context. Staging and the authoritative host suffix scale with ctx.
 pub const HOT: usize = 36864;
 pub const CTX: usize = 262144;
-pub const LOCAL: usize = HOT + 4 * (2048 + 3);
+pub const WIDTH: usize = if cfg!(feature = "basin-four") { 4 } else { 3 };
+pub const LOCAL: usize = HOT + 4 * (2048 + WIDTH);
 pub const STATE: usize = 270336;
 pub const ROW: usize = 1088;
 pub const fn gpu(ctx: u64) -> u64 {

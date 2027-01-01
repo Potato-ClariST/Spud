@@ -59,12 +59,18 @@ def measure(worker, family, body, *, token_arrivals=None, record_cache_hits=Fals
     return result, channels[-1]
 
 
+def expected_experts(saved):
+    # optimize --show reprices a saved split when BasinKV frees GPU memory.
+    # Compare the worker with that independent plan, including any live retry.
+    return saved.get("effective_gpu_experts", saved["settings"]["gpu_experts"])
+
+
 def startup(worker, family, saved):
     require(saved["profile_status"] == "applied", "no applied profile")
     log = worker.log.read_text(encoding="utf8", errors="replace")
     placement = saved["settings"]
     if family == "Qwen4":
-        require(f"Using {saved['speculation']} profile with {placement['gpu_experts']} GPU experts" in log,
+        require(f"Using {saved['speculation']} profile with {expected_experts(saved)} GPU experts" in log,
                 "worker changed Qwen4 placement")
     else:
         require(f"Using applied direct profile with {placement['prefill_chunk']} prompt rows" in log
@@ -77,7 +83,7 @@ def check_mode(m, family, mode, saved):
         placement = saved["settings"]
         require(m["ctx"] == placement["ctx"], "wrong live context")
         if family == "Qwen4":
-            require(m["gpu_experts"] == placement["gpu_experts"], "live expert count mismatch")
+            require(m["gpu_experts"] == expected_experts(saved), "live expert count mismatch")
         else:
             require(m["tile"] == placement["prefill_chunk"], "worker changed tile size")
     if mode == "dflash2":

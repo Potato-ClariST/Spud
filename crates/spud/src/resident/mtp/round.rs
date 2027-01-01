@@ -1,134 +1,8 @@
 use super::*;
 
-// Prefer six tokens, then four, including both MTP predictions. A match
-// on just the anchor and predictions needs agreement between the two
-// most recent examples. Only committed successors can be proposed.
-fn continuation(history: &[u32], drafts: &[u32]) -> Option<u32> {
-    let recent = &history[history.len().saturating_sub(8192)..];
-    let short = recent.last_chunk::<2>()?;
-    let long = recent.last_chunk::<4>();
-    let mut fallback = None;
-    let mut examples = [None; 2];
-    for (at, w) in recent.windows(4).enumerate().rev() {
-        if w[0] != short[1] || w[1..3] != *drafts {
-            continue;
-        }
-        if let Some(slot) = examples.iter_mut().find(|slot| slot.is_none()) {
-            *slot = Some(w[3]);
-        }
-        if at == 0 || recent[at - 1] != short[0] {
-            continue;
-        }
-        if at >= 3 && long.is_some_and(|key| recent[at - 3..at - 1] == key[..2]) {
-            return (w[3] < chat::END).then_some(w[3]);
-        }
-        fallback.get_or_insert(w[3]);
-    }
-    if fallback.is_none() && examples[0] == examples[1] {
-        fallback = examples[0];
-    }
-    fallback.filter(|&id| id < chat::END)
-}
+mod extension;
+use extension::{Extension, extend_pair, extend_threshold};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Extension {
-    Stop,
-    Copy(u32),
-    Predict,
-}
-
-// Keep a seven-token history match (five committed IDs and both drafts).
-// A shorter match is useful evidence for extending, but the next ID is
-// less reliable. Ask the draft to resolve it when both winners are clear.
-fn extend_pair(history: &[u32], pair: &[u32], margins: Option<[u32; 2]>) -> Extension {
-    if pair
-        .iter()
-        .any(|&id| u64::from(id) >= VOCAB || terminal(id))
-    {
-        return Extension::Stop;
-    }
-    if margins.is_some()
-        && let Some(suffix) = history.last_chunk::<5>()
-        && let Some(w) = history[history.len().saturating_sub(8192)..]
-            .windows(8)
-            .rev()
-            .find(|w| {
-                w[7] < chat::END && w[4] == suffix[4] && w[5..7] == *pair && w[..4] == suffix[..4]
-            })
-    {
-        return Extension::Copy(w[7]);
-    }
-    let next = continuation(history, pair);
-    let threshold = if next.is_some() { 2.0 } else { 3.5 };
-    if let Some(bits) = margins
-        && bits
-            .map(f32::from_bits)
-            .iter()
-            .all(|&gap| gap.is_finite() && gap >= threshold)
-    {
-        return Extension::Predict;
-    }
-    next.map_or(Extension::Stop, Extension::Copy)
-}
-
-#[test]
-fn adaptive_extension_prefers_long_matches_and_requires_two_confident_predictions() {
-    let strong = 3.5f32.to_bits();
-    let gaps = Some([strong; 2]);
-    let pair = [5, 6];
-    let history = [3, 4, 5, 6, 9, 3, 4];
-    let long = [7, 8, 1, 3, 4, 5, 6, 9, 7, 8, 1, 3, 4];
-    assert_eq!(extend_pair(&long, &pair, gaps), Extension::Copy(9));
-    // A newer six-token match must not hide a longer one in adaptive mode.
-    let conflict = [
-        7, 8, 1, 3, 4, 5, 6, 9, 0, 8, 1, 3, 4, 5, 6, 10, 7, 8, 1, 3, 4,
-    ];
-    assert_eq!(extend_pair(&conflict, &pair, None), Extension::Copy(10));
-    for margins in [gaps, Some([0; 2])] {
-        assert_eq!(extend_pair(&conflict, &pair, margins), Extension::Copy(9));
-    }
-    assert_eq!(extend_pair(&history, &pair, gaps), Extension::Predict);
-    for (gap, expected) in [(1.99_f32, Extension::Copy(9)), (2., Extension::Predict)] {
-        assert_eq!(
-            extend_pair(&history, &pair, Some([strong, gap.to_bits()])),
-            expected
-        );
-    }
-    assert_eq!(extend_pair(&history, &pair, None), Extension::Copy(9));
-    let miss = &history[..2];
-    assert_eq!(extend_pair(miss, &pair, gaps), Extension::Predict);
-    assert_eq!(extend_pair(miss, &pair, None), Extension::Stop);
-    for weak in [3.49_f32, f32::NAN, f32::INFINITY] {
-        for margins in [[weak.to_bits(), strong], [strong, weak.to_bits()]] {
-            assert_eq!(extend_pair(miss, &pair, Some(margins)), Extension::Stop);
-        }
-    }
-    for pair in [[chat::END, 6], [5, chat::END], [5, u32::MAX]] {
-        assert_eq!(extend_pair(miss, &pair, gaps), Extension::Stop);
-    }
-}
-
-#[test]
-fn copy_requires_two_predictions_and_a_committed_successor() {
-    let mut ids = vec![1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 8, 1, 2, 3, 4];
-    assert_eq!(continuation(&ids, &[5, 6]), Some(8));
-    assert_eq!(continuation(&ids, &[5, 9]), None);
-    assert_eq!(continuation(&ids[..3], &[5, 6]), None);
-    assert_eq!(continuation(&ids[14..], &[5, 6]), None);
-    ids[13] = chat::END;
-    assert_eq!(continuation(&ids, &[5, 6]), None);
-    ids[7] = 0;
-    assert_eq!(continuation(&ids, &[5, 6]), Some(7));
-    assert_eq!(continuation(&[3, 4, 5, 6, 9, 3, 4], &[5, 6]), Some(9));
-    assert_eq!(continuation(&[4, 5, 6, 9, 3, 4], &[5, 6]), None);
-    assert_eq!(
-        continuation(&[4, 5, 6, 9, 4, 5, 6, 9, 3, 4], &[5, 6]),
-        Some(9)
-    );
-    assert_eq!(continuation(&[4, 5, 6, 9, 4, 5, 6, 8, 3, 4], &[5, 6]), None);
-    ids.splice(14..14, std::iter::repeat_n(0, 8192));
-    assert_eq!(continuation(&ids, &[5, 6]), None);
-}
 impl Mtp {
     fn short_scratch(&self) -> Span {
         if self.indexed.is_some() {
@@ -230,6 +104,7 @@ impl Mtp {
         let mut from_lookup = false;
         let mut extension = Extension::Stop;
         let scratch = self.short_scratch();
+        let mut third_start = None;
         let repeat = repeated::propose(history, budget, self.copy);
         let mut used_index = false;
         if budget == 1 || repeat.is_some() {
@@ -255,6 +130,10 @@ impl Mtp {
                 && history.len() == pos + 1
                 && let Some((index, table)) = &mut self.indexed
             {
+                #[cfg(feature = "matrix-trial")]
+                if self.copy == Some(CopyMode::Adaptive) {
+                    index.set_core(rt.gpu.policy.matrix.draft_core);
+                }
                 let prepared = index.prepare(&rt.gpu, history, *table)?;
                 self.stats.composition = index.composition.as_ref().map(|c| c.coverage);
                 Some(prepared)
@@ -335,12 +214,18 @@ impl Mtp {
                         self.stats.proposal_reads += 1;
                         inputs[1..3].copy_from_slice(&words[..2]);
                         read = 2;
-                        extension = extend_pair(
-                            history,
-                            &inputs[1..3],
-                            margin.then_some([words[2], words[3]]),
-                        );
+                        let margins = margin.then_some([words[2], words[3]]);
+                        #[cfg(feature = "matrix-trial")]
+                        let lower_gap = margin && rt.gpu.policy.matrix.third20;
+                        #[cfg(not(feature = "matrix-trial"))]
+                        let lower_gap = false;
+                        extension = if lower_gap {
+                            extend_threshold(history, &inputs[1..3], margins, 2.0)
+                        } else {
+                            extend_pair(history, &inputs[1..3], margins)
+                        };
                         if extension == Extension::Predict {
+                            third_start = Some(Instant::now());
                             steps = 3;
                         }
                     }
@@ -355,6 +240,9 @@ impl Mtp {
                     &mut inputs[read + 1..=steps],
                 )?;
                 self.stats.proposal_reads += 1;
+            }
+            if let Some(at) = third_start {
+                self.stats.third_s += at.elapsed().as_secs_f64();
             }
             // Ignore every queued row beyond the first terminal prediction.
             made = chain_len(&inputs[1..=steps]);
@@ -414,6 +302,14 @@ impl Mtp {
         self.stats.verified_rows += n;
         let verify_s = start.elapsed().as_secs_f64();
         self.stats.verify_s += verify_s;
+        if n <= 4 {
+            self.stats.width_counts[n] += 1;
+            self.stats.width_verify_s[n] += verify_s;
+        }
+        if extension == Extension::Predict {
+            self.stats.third_verify_s += verify_s;
+            self.stats.third_mapped += rt.mapped_bytes - mapped_before;
+        }
         if matches!(extension, Extension::Copy(_)) {
             self.stats.copy_verify_s += verify_s;
             self.stats.copy_mapped_bytes += rt.mapped_bytes - mapped_before;
@@ -447,7 +343,7 @@ impl Mtp {
             && let Some(list) = self.draft.shortlist
         {
             let covered = if used_index && let Some((index, _)) = &self.indexed {
-                index.contains(id) || (index.composition.is_none() && list.contains(id))
+                index.covers(id)
             } else {
                 list.contains(id)
             };

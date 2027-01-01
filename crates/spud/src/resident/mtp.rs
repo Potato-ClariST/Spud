@@ -64,6 +64,13 @@ pub(super) struct Stats {
     pub extra_proposed: usize,
     pub extra_tested: usize,
     pub extra_accepted: usize,
+    // Third prediction includes its readback. Verification times are for the
+    // complete window, including rows rejected by the target.
+    pub third_s: f64,
+    pub third_verify_s: f64,
+    pub third_mapped: usize,
+    pub width_counts: [usize; 5],
+    pub width_verify_s: [f64; 5],
     pub vocab_policy: Vocabulary,
     pub shortlist: Option<bool>,
     pub shortlist_steps: usize,

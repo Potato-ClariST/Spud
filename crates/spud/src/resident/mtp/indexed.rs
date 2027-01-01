@@ -12,6 +12,7 @@ pub(super) const BYTES: usize = CAPACITY * 4;
 #[derive(Default)]
 pub(super) struct Index {
     pub(super) composition: Option<Box<Composer>>,
+    core: Option<usize>,
     consumed: usize,
     tokens: BTreeSet<u32>,
 }
@@ -21,6 +22,22 @@ impl Index {
         self.composition
             .as_ref()
             .map_or_else(|| self.tokens.contains(&id), |c| c.contains(id))
+    }
+
+    pub(super) fn covers(&self, id: u32) -> bool {
+        self.contains(id) || (self.composition.is_none() && (id as usize) < self.prefix())
+    }
+
+    fn prefix(&self) -> usize {
+        self.core.unwrap_or(Shortlist::Ordinary.ranges()[0].1)
+    }
+
+    #[cfg(any(test, feature = "matrix-trial"))]
+    pub(super) fn set_core(&mut self, core: Option<usize>) {
+        if core != self.core {
+            self.reset();
+            self.core = core;
+        }
     }
 
     pub(super) fn reset(&mut self) {
@@ -33,9 +50,10 @@ impl Index {
 
     fn extend(&mut self, history: &[u32]) -> bool {
         if self.consumed > history.len() {
-            *self = Self::default();
+            self.reset();
         }
-        let [(_, prefix), tail @ ..] = Shortlist::Ordinary.ranges();
+        let [_, tail @ ..] = Shortlist::Ordinary.ranges();
+        let prefix = self.prefix();
         let before = self.tokens.len();
         if before == 0 {
             for (base, len) in tail {
@@ -84,7 +102,7 @@ impl Index {
             return Err(error);
         }
         Ok((
-            Shortlist::Ordinary.ranges()[0].1,
+            self.prefix(),
             table.part(0, self.tokens.len().next_multiple_of(4) * 4),
         ))
     }
@@ -165,6 +183,20 @@ impl Mtp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reduced_core_preserves_committed_ids_and_special_ranges() {
+        let mut index = Index::default();
+        index.set_core(Some(8192));
+        assert!(index.extend(&[42, 8191, 8192, 49151, 65000]));
+        assert_eq!(&index.padded()[..4], &[8192, 49151, 65000, 151640]);
+        assert!(index.covers(8191) && index.covers(8192) && !index.covers(8193));
+        assert!(index.extend(&[9999]));
+        assert_eq!(&index.padded()[..2], &[9999, 151640]);
+        index.set_core(None);
+        assert!(index.extend(&[9999]));
+        assert_eq!(index.padded()[0], 151640);
+    }
 
     #[test]
     fn indexed_vocabulary_is_sorted_bounded_and_request_local() {

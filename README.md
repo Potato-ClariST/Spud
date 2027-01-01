@@ -39,11 +39,11 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 
 Spud is **most deeply optimized for Qwen4** (**Supported**); the other listed model families are currently in **Preview**. Per-model quantizations, download links, memory plans, and setup notes live in separate guides under [`docs/models/`](docs/models.md):
 
-| Model Family | Support Level | Type & Use | N-gram Table | Guide |
+| Model Family | Support Level | Type | N-gram Table | Guide |
 | --- | --- | --- | --- | --- |
-| **Qwen4 35B A3B** | **Supported** *(Recommended)* | MoE · Text chat & coding | Required (`.spudple` — download or convert) | [Qwen4 guide](docs/models/qwen4.md) |
-| **Muse Glimmer 1.5 30B** | Preview | Dense · Text chat *(quick starter)* | Not required | [Muse guide](docs/models/muse.md) |
-| **NemoChonk Nano 95B A7B** | Preview | MoE · Text chat *(high RAM)* | Not required | [NemoChonk guide](docs/models/nemochonk.md) |
+| **Qwen4 35B A3B** | **Supported** *(Recommended)* | MoE | Required (`.spudple` — download or convert) | [Qwen4 guide](docs/models/qwen4.md) |
+| **Muse Glimmer 1.5 30B** | Preview | Dense | Not required | [Muse guide](docs/models/muse.md) |
+| **NemoChonk Nano 95B A7B** | Preview | MoE | Not required | [NemoChonk guide](docs/models/nemochonk.md) |
 
 See [docs/models.md](docs/models.md) for the full supported-model index and general rules.
 

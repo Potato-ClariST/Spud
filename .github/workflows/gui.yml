@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths: &gui
       - .github/workflows/gui.yml
+      - .github/workflows/release.yml
       - scripts/Build-SpudGui.ps1
       - tools/spud-gui/**
   pull_request:

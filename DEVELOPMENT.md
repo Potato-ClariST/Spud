@@ -17,7 +17,13 @@ python -B scripts/review_source.py --public
 
 The [CI workflow](.github/workflows/ci.yml) also runs Python, repository map and browser tests. See [benchmark methodology](docs/benchmarks.md) for GPU performance changes.
 
-## Windows release build
+## Publish a Windows release
+
+Run [Windows release](.github/workflows/release.yml) manually on `main` after updating the version and changelog. GitHub builds the ZIP and MSI, verifies both against the commit, then attaches them and their checksums to an unpublished draft.
+
+Wait for CI, GUI and HIP checks on the same commit. Download all five draft assets to one folder on a gfx1201 machine. Set `$zip` and `$msi` to the downloaded paths and `$revision` to the full tested commit. Run both package checks below. Start a fresh profile, test GGUF and Spud v2 chat and check the release notes for hardware limits and untested scenarios. Publish the verified draft without replacing its files.
+
+## Reproduce the Windows build locally
 
 Use PowerShell 7 in a Windows x64 MSVC developer environment. Install the Windows SDK, .NET Framework 4.8, stable MSVC Rust with local library documentation, a Windows ROCm SDK with HIP and LLVM tools, and 64-bit CPython 3.12 for `msilib`. Set `ROCM_PATH` and `HIP_PATH` to the SDK root. Use `HIP_DEVICE_LIB_PATH` for the AMD bitcode directory. Build from a clean checkout. Each package records the source commit.
 

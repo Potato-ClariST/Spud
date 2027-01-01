@@ -6,13 +6,13 @@
 
 ## 模型系列
 
-Spud 對 **Qwen4** 進行了**最深度優化**，其餘模型系列目前列作**部分支援**。每個模型系列均設有專屬指南，詳列已測試量化版本、直接下載連結、參考記憶體規劃及設定規則：
+Spud 對 **Qwen4** 進行了最深度優化（**支援**），其餘兩個模型系列目前列作 **預覽**。每個模型系列均設有專屬指南，詳列已測試量化版本、直接下載連結、參考記憶體規劃及設定規則：
 
 | 模型系列 | 支援程度 | 架構與用途 | N-gram 表 | 專屬指南 |
 | --- | --- | --- | --- | --- |
-| **Qwen4 35B A3B** | **最深度優化** *(推薦)* | MoE · 文字對話及編程 | 需要（Spud v2 `.spudple` — 下載或透過 `spud-pack build-ple` 轉換） | [docs/models/qwen4.zh-HK.md](models/qwen4.zh-HK.md) |
-| **Muse Glimmer 1.5 30B** | 部分支援 | Dense · 文字對話 *(輕量入門)* | 不需要 | [docs/models/muse.zh-HK.md](models/muse.zh-HK.md) |
-| **NemoChonk Nano 95B A7B** | 部分支援 *(預覽)* | MoE · 文字對話 *(需高容量 RAM)* | 不需要 | [docs/models/nemochonk.zh-HK.md](models/nemochonk.zh-HK.md) |
+| **Qwen4 35B A3B** | **支援** *(推薦)* | MoE · 文字對話及編程 | 需要（Spud v2 `.spudple` — 下載或透過 `spud-pack build-ple` 轉換） | [docs/models/qwen4.zh-HK.md](models/qwen4.zh-HK.md) |
+| **Muse Glimmer 1.5 30B** | 預覽 | Dense · 文字對話 *(輕量入門)* | 不需要 | [docs/models/muse.zh-HK.md](models/muse.zh-HK.md) |
+| **NemoChonk Nano 95B A7B** | 預覽 | MoE · 文字對話 *(需高容量 RAM)* | 不需要 | [docs/models/nemochonk.zh-HK.md](models/nemochonk.zh-HK.md) |
 
 ## 通用說明
 

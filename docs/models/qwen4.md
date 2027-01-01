@@ -2,7 +2,7 @@
 
 **English** | [繁體中文 (香港)](qwen4.zh-HK.md)
 
-**Support level:** Deeply optimized *(primary target & recommended)*
+**Support level:** Supported *(most deeply optimized & recommended)*
 
 Mixture-of-Experts (MoE) model family for text chat and coding, and Spud's most deeply optimized model family on AMD `gfx1201`. Spud reads the main GGUF weights directly and pairs them with a paged Spud v2 n-gram table (`.spudple`) converted from an 8-bit `Q8_0` source.
 

@@ -2,7 +2,7 @@
 
 **English** | [繁體中文 (香港)](nemochonk.zh-HK.md)
 
-**Support level:** Partial support *(Preview)*
+**Support level:** Preview
 
 Large Mixture-of-Experts (MoE) preview model family supported via direct GGUF loading. Because of its total parameter count, this model relies heavily on system RAM residency alongside the 16 GB GPU.
 

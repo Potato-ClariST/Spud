@@ -2,7 +2,7 @@
 
 **English** | [繁體中文 (香港)](muse.zh-HK.md)
 
-**Support level:** Partial support
+**Support level:** Preview
 
 Dense text chat model family supported via direct GGUF loading. Useful as a lightweight starter download for verifying a new Spud setup.
 

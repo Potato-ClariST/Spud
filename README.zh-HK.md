@@ -37,13 +37,13 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 
 ## 支援模型
 
-Spud 對 **Qwen4** 進行了**最深度優化**，其餘模型系列目前列作**部分支援**。各模型系列的已測試量化版本、下載連結、參考記憶體規劃及設定細節已獨立分頁存放於 [`docs/models/`](docs/models.zh-HK.md)：
+Spud 對 **Qwen4** 進行了最深度優化（**支援**），其餘兩個模型系列目前列作 **預覽**。各模型系列的已測試量化版本、下載連結、參考記憶體規劃及設定細節已獨立分頁存放於 [`docs/models/`](docs/models.zh-HK.md)：
 
 | 模型系列 | 支援程度 | 類型與用途 | N-gram 表 | 專屬指南 |
 | --- | --- | --- | --- | --- |
-| **Qwen4 35B A3B** | **最深度優化** *(推薦)* | MoE · 文字對話及編程 | 需要（`.spudple` — 下載或自行轉換） | [Qwen4 指南](docs/models/qwen4.zh-HK.md) |
-| **Muse Glimmer 1.5 30B** | 部分支援 | Dense · 文字對話 *(輕量入門)* | 不需要 | [Muse 指南](docs/models/muse.zh-HK.md) |
-| **NemoChonk Nano 95B A7B** | 部分支援 *(預覽)* | MoE · 文字對話 *(需高容量 RAM)* | 不需要 | [NemoChonk 指南](docs/models/nemochonk.zh-HK.md) |
+| **Qwen4 35B A3B** | **支援** *(推薦)* | MoE · 文字對話及編程 | 需要（`.spudple` — 下載或自行轉換） | [Qwen4 指南](docs/models/qwen4.zh-HK.md) |
+| **Muse Glimmer 1.5 30B** | 預覽 | Dense · 文字對話 *(輕量入門)* | 不需要 | [Muse 指南](docs/models/muse.zh-HK.md) |
+| **NemoChonk Nano 95B A7B** | 預覽 | MoE · 文字對話 *(需高容量 RAM)* | 不需要 | [NemoChonk 指南](docs/models/nemochonk.zh-HK.md) |
 
 完整支援模型索引及通用規則請參閱 [docs/models.zh-HK.md](docs/models.zh-HK.md)。
 

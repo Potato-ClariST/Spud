@@ -110,6 +110,7 @@ struct Checkpoint {
 }
 
 struct Cache {
+    basin: Option<gpu::basin::Basin>,
     values: plan::KvValue,
     mutable: Option<Span>,
     recurrence: Span,

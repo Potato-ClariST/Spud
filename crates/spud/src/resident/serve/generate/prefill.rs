@@ -20,8 +20,8 @@ impl Worker {
         prefill_start: Instant,
         check: &mut impl FnMut(hip::Readings) -> Result<hip::Readings>,
     ) -> Result<Prefill> {
-        let loan = if cursor.pos == 0 && !auxiliary {
-            self.rt.begin_prompt_loan(ids.len())?
+        let mut loan = if cursor.pos == 0 && !auxiliary {
+            self.rt.prefill_loan(ids.len())?
         } else {
             None
         };
@@ -31,6 +31,7 @@ impl Worker {
         }
         let result = self.run_tiles(
             ids,
+            &mut loan,
             cursor,
             reply,
             previous,
@@ -40,7 +41,7 @@ impl Worker {
             prefill_start,
             check,
         );
-        if let Some(saved) = loan {
+        if let Some((_, saved)) = loan {
             let cleanup = self
                 .rt
                 .end_prompt_loan(saved, result.is_ok().then_some(cursor.pos));
@@ -58,6 +59,7 @@ impl Worker {
     fn run_tiles(
         &mut self,
         ids: &[u32],
+        loan: &mut Option<(usize, crate::resident::prompt_loan::Saved)>,
         cursor: &mut Cursor,
         reply: &Reply,
         previous: &mut residency::CacheSlots,
@@ -103,7 +105,13 @@ impl Worker {
         let width = storage.as_ref().map_or(1, reuse::Group::width);
         while cursor.pos < n - 1 {
             let before = cursor.pos;
-            let remaining = &ids[before..n - 1];
+            // Stop lookahead at the boundary too. Subsequent PLE reads
+            // must use the restored tile size and full-stride KV banks.
+            if let Some((_, saved)) = loan.take_if(|(end, _)| *end == before) {
+                self.rt.end_prompt_loan(saved, Some(before))?;
+            }
+            let end = loan.as_ref().map_or(n - 1, |(end, _)| *end);
+            let remaining = &ids[before..end];
             let current = if before == 0
                 && self.rt.gpu.policy.reuse_prefill == Some(reuse::Schedule::FirstPair)
             {

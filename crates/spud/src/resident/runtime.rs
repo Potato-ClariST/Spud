@@ -151,7 +151,22 @@ impl Cache {
         prompt_pool: bool,
     ) -> Result<(Self, Option<Span>)> {
         let bytes = plan::KvRows::append(values.row_bytes(), ctx)?.live;
-        let total = bytes.checked_mul(10).context("target KV size overflow")?;
+        let paged = r.basin_host != 0;
+        let (basin, bytes, total) = if paged {
+            ensure!(values == plan::KvValue::Q8 && values.row_bytes() == plan::basin::ROW);
+            (
+                Some(gpu::basin::Basin::new(gpu, ctx)?),
+                plan::basin::LOCAL * plan::basin::ROW,
+                plan::basin::gpu(ctx as u64) as usize,
+            )
+        } else {
+            (
+                None,
+                bytes,
+                bytes.checked_mul(10).context("target KV size overflow")?,
+            )
+        };
+        let prompt_pool = prompt_pool && !paged;
         ensure!(
             total as u64 == r.kv_q8 + r.kv_q4 + r.kv_nvfp4,
             "target cache reservation mismatch"
@@ -180,6 +195,7 @@ impl Cache {
         Ok((
             Self {
                 values,
+                basin,
                 mutable: Some(mutable),
                 recurrence: mutable.part(0, rec),
                 conv: mutable.part(rec, conv),

@@ -1,6 +1,12 @@
 use super::*;
 #[derive(Args)]
 pub struct Limits {
+    /// Use fully resident target KV even when paging would fit more GPU experts.
+    #[arg(long)]
+    pub no_basin: bool,
+    /// An automatic retry ceiling is not a manual expert lock.
+    #[arg(skip)]
+    pub(crate) basin_retry: bool,
     #[cfg(feature = "hip")]
     #[arg(skip)]
     pub(crate) locks: locks::Locks,

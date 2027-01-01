@@ -15,6 +15,19 @@ pub(super) fn record_prefill(
 }
 
 impl Worker {
+    pub(super) fn publish_metrics(&self, reply: &Reply, report: &mut serde_json::Value) {
+        report["basin_kv"] = self.rt.cache.basin.is_some().into();
+        // Emit the complete inference record before the terminal frame. A
+        // client can shut down the server as soon as it receives that frame.
+        reply.publish_report(report);
+        self.note(format_args!("Metrics {report}"));
+        if let Some(b) = &self.rt.cache.basin
+            && std::env::var_os("SPUD_BASIN_STATS").is_some()
+        {
+            b.statistics();
+        }
+    }
+
     /// Capped tuning turns report through their own progress lines.
     pub(super) fn note(&self, line: std::fmt::Arguments<'_>) {
         if self.decode_cap.is_none() {

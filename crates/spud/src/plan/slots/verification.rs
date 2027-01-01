@@ -60,16 +60,9 @@ pub(crate) fn distribute(sizes: &[usize], layers: &[Layer], ranks: usize) -> Vec
     result
 }
 
-/// Permit a single earlier permanent exchange under high link pressure.
-/// The read counter is logical demand, not a PCIe hardware measurement.
-/// Charge both directions of a complete permanent replacement. The caller
-/// still requires a committed boundary and sufficient remaining output.
-pub(crate) fn promotion_due(window: usize, rows: usize, mapped: usize, resident: usize) -> bool {
-    window != 0 && rows >= window && resident > 0 && mapped / 2 >= resident
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::promotion_due;
     use super::*;
     #[test]
     fn promotion_is_bounded_by_sample_and_quant_bytes() {

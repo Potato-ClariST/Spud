@@ -123,6 +123,7 @@ impl Worker {
             || limit > 4096
             || self.rt.stream.is_none()
             || self.rt.routing.is_none()
+            || self.rt.cache.basin.is_some()
             || !state_fits(&self.rt.cache, live + end)
         {
             return Ok(None);

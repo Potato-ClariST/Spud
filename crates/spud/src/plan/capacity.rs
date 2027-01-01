@@ -37,6 +37,7 @@ impl Reserve {
         Self {
             prefill_tile: batch,
             kv_q8: 10 * ctx * KvValue::Q8.row_bytes() as u64,
+            basin_host: 0,
             kv_q4: 0,
             kv_nvfp4: 0,
             index: Self::PENDING * (ctx / 4 + 1),
@@ -66,6 +67,9 @@ impl Reserve {
 
 impl Planner<'_> {
     pub(super) fn place(&self, ctx: u64) -> Placement {
+        self.place_with_kv(ctx, false)
+    }
+    pub(super) fn place_with_kv(&self, ctx: u64, paged: bool) -> Placement {
         let chunk = if self.kernels.stream_experts {
             self.chunk
         } else {
@@ -77,6 +81,11 @@ impl Planner<'_> {
             r.host_scratch += r.vision_host;
         }
         match self.kernels.kv_v {
+            KvValue::Q8 if paged => {
+                r.kv_q8 = basin::gpu(ctx);
+                r.basin_host = basin::host(ctx);
+                r.host_scratch += r.basin_host;
+            }
             KvValue::Q8 => {}
             KvValue::Q4 => {
                 r.kv_q8 /= 2;

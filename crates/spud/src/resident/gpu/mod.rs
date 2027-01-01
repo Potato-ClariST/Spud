@@ -16,6 +16,7 @@ use std::{
 };
 pub(super) use verify_costs::VerifyCosts;
 
+pub(in crate::resident) mod basin;
 mod graph;
 mod host;
 pub(super) use graph::Graph;

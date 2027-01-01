@@ -54,6 +54,7 @@ fn main() {
             "ggml.hip",
             "strata.hip",
             "qsa.hip",
+            "basin.hip",
             "gqa.hip",
             "decode.hip",
         ] {

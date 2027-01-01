@@ -41,6 +41,7 @@ impl Placement {
         self.reserve.prefill_tile * EXCHANGE_FLOATS * 4
             + mailbox
             + status
+            + self.reserve.basin_host
             + self.reserve.host_staging
             + self.spill_host
     }

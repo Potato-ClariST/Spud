@@ -57,6 +57,7 @@ impl Gqa8 {
         (self.rows - self.dense_rows) * POSITION_STRIDE
     }
 
+    #[cfg(test)]
     pub(super) fn launch(
         self,
         g: &Gpu,
@@ -65,6 +66,20 @@ impl Gqa8 {
         positions: Span,
         workspace: Span,
         output: Output,
+    ) -> Result<()> {
+        self.launch_physical(g, query, cache, positions, workspace, output, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn launch_physical(
+        self,
+        g: &Gpu,
+        query: Span,
+        cache: Span,
+        positions: Span,
+        workspace: Span,
+        output: Output,
+        paged: bool,
     ) -> Result<()> {
         let n = self.rows;
         ensure!(
@@ -93,7 +108,17 @@ impl Gqa8 {
             }
         };
         let len = n * QUERY_HEADS * splits * PARTIAL;
-        let tokens = self.first as usize - 1 + n;
+        let tokens = if paged {
+            ensure!(
+                n <= 3
+                    && self.dense_rows == 0
+                    && self.first as usize > crate::plan::basin::HOT
+                    && self.format == crate::plan::KvValue::Q8
+            );
+            crate::plan::basin::LOCAL
+        } else {
+            self.first as usize - 1 + n
+        };
         // Same products in another order, for prompts only.
         let kernel = match self.kernel(g.policy.packed_kv) {
             k if k == c"gqa8_tile_half"

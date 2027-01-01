@@ -111,6 +111,7 @@ KERNEL void index_scores_wmma(const float *blocks, const float *query, float *sc
 }
 
 #include "qwen4_attention.hpp"
+#include "basin.hip"
 KERNEL void selected_attention(const float *q, const Byte *cache, const U *positions, U tokens, U fp32,
                                float *y) {
     U row = blockIdx.y;

@@ -66,6 +66,15 @@ pub(crate) fn packed_offsets(
     })
 }
 
+/// Permit a single earlier permanent exchange under high link pressure.
+/// The read counter is logical demand, not a PCIe hardware measurement.
+/// Charge both directions of a complete permanent replacement. The caller
+/// still requires a committed boundary and sufficient remaining output.
+#[cfg(feature = "hip")]
+pub(crate) fn promotion_due(window: usize, rows: usize, mapped: usize, resident: usize) -> bool {
+    window != 0 && rows >= window && resident > 0 && mapped / 2 >= resident
+}
+
 /// Carve a bounded working set from existing loan slots, never from the
 /// protected prefix. Per-layer byte requirements come from the adapter.
 /// Zero denotes a layer without mapped weights or an unsupported encoding.

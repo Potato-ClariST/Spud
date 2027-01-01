@@ -26,6 +26,23 @@ pub(super) struct Outcome {
     #[cfg(feature = "t3-trace")]
     pub probe: Option<serde_json::Value>,
 }
+const FIRST_MOVE: usize = 256;
+const MIN_REMAINING: usize = 256;
+
+// MTP-2 can advance by up to three tokens. If a burst can skip the
+// ordinary exchange deadline, allow one history window of observations
+// instead. Longer replies keep the more representative sample.
+fn promotion_window(prompt: usize, ctx: usize, limit: usize) -> usize {
+    let history = residency::DECODE_HISTORY as usize;
+    if prompt > ctx / 2
+        && (history + MIN_REMAINING..FIRST_MOVE + MIN_REMAINING + 2).contains(&limit)
+    {
+        history
+    } else {
+        0
+    }
+}
+
 impl Worker {
     pub(super) fn decode_turn(
         &mut self,
@@ -59,11 +76,17 @@ impl Worker {
             && cached == 0
             && n >= 1024
             && self.rt.heat.is_some();
+        let window = if self.rt.rolling_experts && self.rt.window_cache {
+            promotion_window(n, self.rt.cache.ctx, limit)
+        } else {
+            0
+        };
         #[cfg(feature = "matrix-trial")]
-        let permanent = if may_move
-            && self.mode == "mtp-2"
-            && self.rt.gpu.policy.matrix.verify.promotion != 0
-        {
+        let window = match self.rt.gpu.policy.matrix.verify.promotion {
+            0 => window,
+            explicit => explicit,
+        };
+        let permanent = if may_move && self.mode == "mtp-2" && window != 0 {
             self.rt
                 .weights
                 .layers
@@ -119,28 +142,21 @@ impl Worker {
                     "mtp": self.draft.as_ref().filter(|_| speculative).map(|d| &d.stats),
                 }));
             }
-            // After four ordinary refresh intervals, accepted output routes
-            // can tell a different story from the prompt. Change permanent
-            // slots only between complete verification windows. A cached
-            // retry keeps this placement. The next cold turn starts from it,
-            // like from any other prompt placement in the same workspace.
+            // Change placement only between completed verification windows.
+            // A cached retry keeps this placement, as does the next cold turn.
             let first_move = decode_move.is_none();
-            let due = i >= if first_move { 256 } else { 1024 };
-            #[cfg(feature = "matrix-trial")]
-            let due = due
-                || (first_move
-                    && crate::plan::slots::verification::promotion_due(
-                        self.rt.gpu.policy.matrix.verify.promotion,
-                        i,
-                        self.rt.mapped_bytes,
-                        permanent,
-                    ));
+            let due = if first_move {
+                i >= FIRST_MOVE
+                    || crate::plan::slots::promotion_due(window, i, self.rt.mapped_bytes, permanent)
+            } else {
+                i >= 1024
+            };
             // One bounded follow-up, after the prompt contribution has
             // decayed over several history windows. Never move on a retry.
             if may_move
                 && idle_move.is_none()
                 && due
-                && limit - i >= 256
+                && limit - i >= MIN_REMAINING
                 && self.rt.loan.is_some()
                 && self.rt.mapped_bytes > mapped_at_move
             {

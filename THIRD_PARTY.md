@@ -19,7 +19,7 @@ The same Radiance revision and Apache-2.0 notices cover the following adaptation
 
 ## Isolated KV experiment
 
-The [native test probe](tests/s9/basin.hip) uses the block rank, hit compaction and victim assignment functions from [BasinKV](https://github.com/zellige-ai/basinkv/blob/f5262a7d978e392f50db947af8769dd1ac7e10c1/integrations/llamacpp/oasiskv_ggml_cuda.cu), Copyright 2026 Zellige, [Apache-2.0](third_party/BasinKV/LICENSE). The adapter uses a native wave32 ballot, maps only overflow pages and preserves the original Spud Q8 byte layout. The normal Cargo build excludes the probe.
+The [Qwen4 paging kernels](crates/spud/basin.hip) and [native test probe](tests/s9/basin.hip) use the block rank, hit compaction and victim assignment functions from [BasinKV](https://github.com/zellige-ai/basinkv/blob/f5262a7d978e392f50db947af8769dd1ac7e10c1/integrations/llamacpp/oasiskv_ggml_cuda.cu), Copyright 2026 Zellige, [Apache-2.0](third_party/BasinKV/LICENSE). The adapter uses a native wave32 ballot, maps only overflow pages and preserves the original Spud Q8 byte layout. The runtime adapter shares one CLOCK epoch across MTP-2 queries and invalidates pages affected by speculative rollback. The normal Cargo build excludes the test probe.
 
 ## Chat and serving
 

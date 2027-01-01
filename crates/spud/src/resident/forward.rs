@@ -127,6 +127,11 @@ impl Runtime {
         let fuse = n >= 128 && gpu.quant.is_some() && tap.is_none();
         let mut pending = false;
         for (i, layer) in self.weights.layers.iter_mut().enumerate() {
+            if i % 4 == 0
+                && let Some(b) = &self.cache.basin
+            {
+                b.prefetch(i / 4, self.cache.kv[i / 4], cursor.pos, n)?;
+            }
             if n > 1 {
                 poll()?;
             }

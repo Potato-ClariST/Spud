@@ -69,6 +69,7 @@ const COUNT: usize = 40 * 256;
 #[cfg(feature = "hip")]
 pub(crate) mod automatic;
 pub mod balance;
+pub(crate) mod basin;
 mod capacity;
 mod explain;
 mod layout;

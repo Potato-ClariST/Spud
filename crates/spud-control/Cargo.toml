@@ -1,0 +1,16 @@
+[package]
+name = "spud-control"
+version.workspace = true
+rust-version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+getrandom = { version = "0.4", features = ["std"] }
+hex = "0.4"
+ureq = { version = "3.5", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

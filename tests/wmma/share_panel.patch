@@ -1,0 +1,173 @@
+--- a/crates/spud/src/resident/weights/quant/prefill_trial.rs
++++ b/crates/spud/src/resident/weights/quant/prefill_trial.rs
+@@ -8,6 +8,7 @@
+     iq4: bool,
+     ahead4: bool,
+     trace: bool,
++    reuse: bool,
+     min_pairs: usize,
+     min_tokens: usize,
+     max_tokens: usize,
+@@ -22,6 +23,7 @@
+             iq3: matches!(name.as_str(),"iq3"|"mixed"),
+             iq4: matches!(name.as_str(),"iq4"|"mixed"|"iq4ahead"),
+             ahead4: name=="iq4ahead",
++            reuse: std::env::var("SPUD_I8_REUSE").as_deref()==Ok("1"),
+             trace: std::env::var_os("SPUD_I8_TRACE").is_some(),
+             min_pairs: int("SPUD_I8_MIN_PAIRS",2048),
+             min_tokens: int("SPUD_I8_MIN_TOKENS",128),
+@@ -31,15 +33,21 @@
+     })
+ }
+
++/// Restrict this to the noninterleaved, per-layer prompt loop.
++pub(in crate::resident) fn reuse_pack() -> bool {
++    let opt = options();
++    opt.reuse && (opt.iq3 || opt.iq4)
++}
++
+ #[allow(clippy::too_many_arguments)]
+ pub(super) fn try_gate(
+     gpu: &Gpu, enc: Encoding, [gate,up]: [Span;2], x: Span, work: Span, q: Span,
+-    (n,tokens): (usize,usize), (tiles,pairs): (Span,Span)
++    (n,tokens): (usize,usize), (tiles,pairs): (Span,Span), cache: Option<&mut Option<Span>>,
+ ) -> Result<bool> {
+     let opt=options();
+     let nt=tiles.size()/12;
+     // Only non-split, monotonic prompt descriptors. Reserve one partial stripe
+-    // per descriptor. Both temporary arrays die before down consumes q.
++    // per descriptor. A shared panel lives outside the down operand.
+     let packed=tokens.div_ceil(16)*64*640;
+     let ordered=(n/16+nt)*64*640;
+     let candidate = match enc {
+@@ -64,10 +72,33 @@
+     if SEEN.fetch_or(flag,Ordering::Relaxed)&flag==0 {
+         eprintln!("i8-prefill hit {kernel:?} tokens={tokens} pairs={n} tiles={nt} bytes={ordered}");
+     }
+-    gpu.grid(c"tile_pack_vec","tile_pack_vec",[8,tokens.div_ceil(16)],512,
+-             &mut [x.into(),q.into(),2048u32.into(),u32::try_from(tokens)?.into()])?;
++    // q[0..tokens*8192] is reserved for the FP16 down operand in *every*
++    // intervening slab, including fallback gate_up16 (8 pairs/token, 1024 B/pair).
++    // The cache is a local value of one MoE invocation. No device pointer key.
++    let first = tokens*8192;
++    let target = |dst:Span| -> Result<()> {
++        gpu.grid(c"tile_pack_vec","tile_pack_vec",[8,tokens.div_ceil(16)],512,
++                 &mut [x.into(),dst.into(),2048u32.into(),u32::try_from(tokens)?.into()])?;
++        if opt.trace { eprintln!("i8-prefill pack tokens={tokens} bytes={packed}"); }
++        Ok(())
++    };
++    let panel = if let Some(slot)=cache.filter(|_|opt.reuse && q.size()>=first+packed) {
++        let v = q.part(first,packed);
++        if let Some(saved) = *slot {
++            ensure!(u64::from(saved)==u64::from(v) && saved.size()==packed);
++            if opt.trace { eprintln!("i8-prefill reuse tokens={tokens} bytes={packed}"); }
++        } else {
++            target(v)?;
++            *slot=Some(v);
++        }
++        v
++    } else {
++        // Same geometry as the original trial. No persistent state is touched.
++        target(q)?;
++        q
++    };
+     gpu.grid(c"order_panels","order_panels",[16,nt],128,
+-             &mut [q.into(),work.into(),2048u32.into(),u32::try_from(tokens)?.into(),tiles.into(),pairs.into()])?;
++             &mut [panel.into(),work.into(),2048u32.into(),u32::try_from(tokens)?.into(),tiles.into(),pairs.into()])?;
+     gpu.grid(kernel,kernel.to_str()?,[8,nt],128,
+              &mut [gate.into(),up.into(),work.into(),q.into(),2048u32.into(),512u32.into(),
+                    u32::try_from(n)?.into(),tiles.into(),0u32.into()])?;
+--- a/crates/spud/src/resident/weights/quant/prompt.rs
++++ b/crates/spud/src/resident/weights/quant/prompt.rs
+@@ -78,6 +78,15 @@
+ /// `experts_for` with the tile's tokens optionally packed by `pack_tokens`.
+ /// Pairs with a transposed operand then gather their gate and up inputs.
+ pub fn experts_packed(
++    g: &Gpu, layout: ExpertLayout, weights: [Span; 3], x: (Span, Option<Span>),
++    work: Span, out: Span, mode: Routes<'_>,
++) -> Result<()> {
++    experts_packed_with(g,layout,weights,x,work,out,mode,
++        #[cfg(feature = "wmma-trial")] None)
++}
++
++#[allow(clippy::too_many_arguments)]
++pub(in crate::resident) fn experts_packed_with(
+     g: &Gpu,
+     layout: ExpertLayout,
+     weights: [Span; 3],
+@@ -85,6 +94,7 @@
+     work: Span,
+     out: Span,
+     mode: Routes<'_>,
++    #[cfg(feature = "wmma-trial")] cache: Option<&mut Option<Span>>,
+ ) -> Result<()> {
+     let decode = matches!(mode, Routes::Decode(_));
+     let n = match mode {
+@@ -144,10 +154,10 @@
+         };
+         let [ge, ue, de] = [layout.gate, layout.up, layout.down];
+         #[cfg(feature = "wmma-trial")]
+-        let trial = ge == ue && matches!(mode, Routes::Prepared(_)) && tails == [0,0]
++        let trial = ge == ue && kernels.width <= 64 && matches!(mode, Routes::Prepared(_)) && tails == [0,0]
+             && !g.policy.split_mmq && !g.policy.indexed_mmq
+             && prefill_trial::try_gate(g, ge, [weights[0],weights[1]], x, work, q,
+-                                      (n,tokens), (tiles,pairs))?;
++                                      (n,tokens), (tiles,pairs), cache)?;
+         #[cfg(not(feature = "wmma-trial"))]
+         let trial = false;
+         if ge == ue && !trial {
+--- a/crates/spud/src/resident/weights/quant/mod.rs
++++ b/crates/spud/src/resident/weights/quant/mod.rs
+@@ -226,6 +226,9 @@
+ mod prompt16;
+ #[cfg(feature = "wmma-trial")]
+ mod prefill_trial;
++#[cfg(feature = "wmma-trial")]
++pub(in crate::resident) use prefill_trial::reuse_pack;
++pub(in crate::resident) use prompt::experts_packed_with;
+ pub use decode::{DeviceExperts, decode_experts};
+ use prompt16::*;
+ pub use prompt16::{ROWS as HALF_ROWS, bytes16, half_tokens, pack16, whole16};
+--- a/crates/spud/src/resident/moe/execute.rs
++++ b/crates/spud/src/resident/moe/execute.rs
+@@ -136,7 +136,11 @@
+                 let bytes = if half { 4096 } else { 8192 };
+                 exchange.part(begin * bytes, len * bytes)
+             };
+-            weights::quant::experts_packed(
++            #[cfg(feature = "wmma-trial")]
++            let mut cached_panel = None;
++            #[cfg(feature = "wmma-trial")]
++            let share = half && weights::quant::reuse_pack();
++            weights::quant::experts_packed_with(
+                 g,
+                 layout,
+                 w,
+@@ -144,6 +148,8 @@
+                 routed_work,
+                 rows(0, plan.resident.len()),
+                 weights::quant::Routes::Prepared(plan.resident),
++                #[cfg(feature = "wmma-trial")]
++                share.then_some(&mut cached_panel),
+             )?;
+             clock.mark("group.resident")?;
+             for batch in &plan.uploads {
+@@ -157,6 +163,18 @@
+                         device_sources,
+                     )?,
+                 };
++                #[cfg(feature = "wmma-trial")]
++                if share {
++                    // Preserve the original transfer dependency and release event.
++                    let table = batch.table;
++                    stage.consume_with(g, transfer, table.len(), |layout,w| {
++                        weights::quant::experts_packed_with(
++                            g,layout,w,(x,packed),routed_work,rows(batch.begin,table.len()),
++                            weights::quant::Routes::Prepared(table),Some(&mut cached_panel),
++                        )
++                    })?;
++                    continue;
++                }
+                 stage.consume(
+                     g,
+                     transfer,

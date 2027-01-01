@@ -1,0 +1,172 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -Dwarnings
+
+# Public PRs and pushes use hosted runners only. No deployment or GPU credentials.
+jobs:
+  rust-cpu:
+    name: Rust (Windows CPU, clippy, tests & notices)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run clippy (CPU workspace, excluding ROCm-only spud-hip-smoke)
+        run: cargo clippy --workspace --exclude spud-hip-smoke --locked --all-targets -- -D warnings
+
+      - name: Run unit tests (CPU workspace)
+        run: cargo test --workspace --exclude spud-hip-smoke --locked
+
+      - name: Verify Cargo license index
+        run: python -B scripts/rust_notices.py --check
+
+      - name: Run root Python checks (includes Cargo metadata check)
+        run: python -B -m unittest discover -s tests -p "test_*.py" -v
+
+  hygiene-and-python:
+    name: Source hygiene & offline Python suites
+    runs-on: &linux ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # The parent commit is the base of a pull request's merge commit.
+          fetch-depth: 2
+
+      - name: Check git whitespace and conflict markers
+        shell: bash
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          # A push can hold several commits, so compare with the previous tip.
+          base=HEAD^1
+          if [[ "$BEFORE" =~ [1-9a-f] ]]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            base=$BEFORE
+          fi
+          if git rev-parse --verify --quiet "$base" >/dev/null; then
+            git diff --check "$base" HEAD
+          else
+            # The first push of a history-free public snapshot has no parent.
+            git diff-tree --root -r --check HEAD
+          fi
+
+      - uses: astral-sh/setup-uv@v6
+      - name: Audit tracked sources, secrets and Markdown links
+        run: uv run --no-project --python 3.12 python -B scripts/review_source.py
+
+      - name: Run offline Python test suites (p0, p1, p3, s2, s8)
+        run: |
+          for dir in p0 p1 p3 s2 s8; do
+            echo "=== Running tests/$dir ==="
+            uv run --no-project --python 3.12 --with numpy==2.5.3 \
+              python -B -m unittest discover -s "tests/$dir" -p "test_*.py" -v
+          done
+
+  web-ui:
+    name: Browser Chat UI (Playwright)
+    runs-on: *linux
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+
+      - name: Run browser chat UI regression test
+        run: node tests/check_chat_ui.cjs
+  repomap:
+    name: RepoMap
+    runs-on: *linux
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/repomap"
+          uv pip install --python "$RUNNER_TEMP/repomap" -r scripts/requirements-repomap.txt
+          echo "$RUNNER_TEMP/repomap/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            target/repomap/index.json
+            target/repomap/tokenizer
+          key: repomap-v1-${{ hashFiles('scripts/*repomap*') }}-${{ github.sha }}
+          restore-keys: |
+            repomap-v1-${{ hashFiles('scripts/*repomap*') }}-
+      - name: Generate and check map
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=()
+          if [[ -n "$BASE" ]]; then args+=(--base "$BASE"); fi
+          python scripts/repomap_rank.py "${args[@]}" > /dev/null
+          python tests/repomap_checks.py
+          python -B tests/test_project_context.py
+          python -B scripts/project_docs.py --check "${args[@]}"
+          python -B scripts/project_docs.py --report > target/repomap/current.md
+          python -B scripts/context.py --ranked --json --tokens 2000 "${args[@]}" > target/repomap/context.json
+          echo '## Spud RepoMap' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' target/repomap/map.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Check local MCP and task handoffs
+        run: |
+          uv pip install --python "$RUNNER_TEMP/repomap" -r scripts/requirements-mcp.txt
+          python -B tests/spud_mcp_checks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spud-repomap
+          path: |
+            target/repomap/map.txt
+            target/repomap/graph.json
+            target/repomap/current.md
+            target/repomap/context.json
+          if-no-files-found: error
+          retention-days: 14

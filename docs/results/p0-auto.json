@@ -1,0 +1,238 @@
+{
+  "cases": {
+    "128k-parcel": {
+      "answer_key_sha256": "bf8fa1efeca46b0719eaa8e921a2f5f632f0d1d35eafe4b79eb9c09e52289f87",
+      "cold": {
+        "cached": 0,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "fixture_sha256": "ae32f97940ae5c11376ac2907027e700e5d27951f59fcc41b2f894eb4709d0d2",
+      "log": {
+        "arch": "gfx1201",
+        "hip_runtime": 71726434,
+        "kernel_flags": {
+          "compact_routing": false,
+          "cpu_short_tiles": false,
+          "device_routing": true,
+          "early_stage": false,
+          "fp32_scan": false,
+          "fused_decode": true,
+          "gpu_prompt_groups": true,
+          "gpu_prompt_softmax": false,
+          "host_gather": false,
+          "packed_kv": true,
+          "rdna4": true,
+          "stage_16": true,
+          "stream_experts": true,
+          "wide_experts": true,
+          "wmma_scores": true
+        },
+        "wave": 32
+      },
+      "prompt_tokens": 131072,
+      "prompt_utf8_sha256": "2194f4c95d8a45501131b5e31b99ad9235d5d40cb028c9d76d232d65ac002a72",
+      "request_sha256": "16dc530bc39bc1f8b5f3f47bf45a8ea629aa548c4b4d54ac94a8e073bf45c7b9",
+      "requested": {
+        "auto_gpu_experts": 2700,
+        "auto_prefill": true,
+        "experts_mode": "auto",
+        "gpu_experts": null,
+        "gpu_mib": null,
+        "host_headroom_mib": 2048,
+        "host_mib": null,
+        "no_profile": true,
+        "ple_queue_depth": null,
+        "prefill_chunk": null,
+        "prefill_mode": "auto",
+        "threads": 8,
+        "trust_verified": true
+      },
+      "retry": {
+        "cached": 131071,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "settings": {
+        "ctx": 262144,
+        "elastic": true,
+        "gpu_experts": 2700,
+        "greedy": true,
+        "host_headroom": 2147483648,
+        "kv_k": "q8",
+        "kv_v": "q8",
+        "limit": 128,
+        "ple_queue_depth": 16,
+        "prefill_tile": 8192,
+        "speculation": "mtp-2",
+        "thinking": false,
+        "threads": 8,
+        "vocab_policy": "adaptive"
+      }
+    },
+    "256k-parcel": {
+      "answer_key_sha256": "bf8fa1efeca46b0719eaa8e921a2f5f632f0d1d35eafe4b79eb9c09e52289f87",
+      "cold": {
+        "cached": 0,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "fixture_sha256": "0f868c5782d6907235c2abc7e798276bdb823a2fc2d8eb0a589c7ea40466548c",
+      "log": {
+        "arch": "gfx1201",
+        "hip_runtime": 71726434,
+        "kernel_flags": {
+          "compact_routing": false,
+          "cpu_short_tiles": false,
+          "device_routing": true,
+          "early_stage": false,
+          "fp32_scan": false,
+          "fused_decode": true,
+          "gpu_prompt_groups": true,
+          "gpu_prompt_softmax": false,
+          "host_gather": false,
+          "packed_kv": true,
+          "rdna4": true,
+          "stage_16": true,
+          "stream_experts": true,
+          "wide_experts": true,
+          "wmma_scores": true
+        },
+        "wave": 32
+      },
+      "prompt_tokens": 262016,
+      "prompt_utf8_sha256": "7923d3a2002cae89feacf43ff059f58074a37c20e48c881678f602f1cb7593ec",
+      "request_sha256": "22ab31caa2d347f3a25f6ef0be58331cbb25c9c97a130184766033c109f1b647",
+      "requested": {
+        "auto_gpu_experts": 2700,
+        "auto_prefill": true,
+        "experts_mode": "auto",
+        "gpu_experts": null,
+        "gpu_mib": null,
+        "host_headroom_mib": 2048,
+        "host_mib": null,
+        "no_profile": true,
+        "ple_queue_depth": null,
+        "prefill_chunk": null,
+        "prefill_mode": "auto",
+        "threads": 8,
+        "trust_verified": true
+      },
+      "retry": {
+        "cached": 262015,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "settings": {
+        "ctx": 262144,
+        "elastic": true,
+        "gpu_experts": 2700,
+        "greedy": true,
+        "host_headroom": 2147483648,
+        "kv_k": "q8",
+        "kv_v": "q8",
+        "limit": 128,
+        "ple_queue_depth": 16,
+        "prefill_tile": 8192,
+        "speculation": "mtp-2",
+        "thinking": false,
+        "threads": 8,
+        "vocab_policy": "adaptive"
+      }
+    },
+    "32k-parcel": {
+      "answer_key_sha256": "bf8fa1efeca46b0719eaa8e921a2f5f632f0d1d35eafe4b79eb9c09e52289f87",
+      "cold": {
+        "cached": 0,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "fixture_sha256": "4be6d1f3f0844cbb5039e18c26e6bb9b4002c7e1aac52c965909b37c3662d2bb",
+      "log": {
+        "arch": "gfx1201",
+        "hip_runtime": 71726434,
+        "kernel_flags": {
+          "compact_routing": false,
+          "cpu_short_tiles": false,
+          "device_routing": true,
+          "early_stage": false,
+          "fp32_scan": false,
+          "fused_decode": true,
+          "gpu_prompt_groups": true,
+          "gpu_prompt_softmax": false,
+          "host_gather": false,
+          "packed_kv": true,
+          "rdna4": true,
+          "stage_16": true,
+          "stream_experts": true,
+          "wide_experts": true,
+          "wmma_scores": true
+        },
+        "wave": 32
+      },
+      "prompt_tokens": 32768,
+      "prompt_utf8_sha256": "2051ab9dd86fc35fc51c809ae9e1c5539386040d7010714747c94ec316bc9a45",
+      "request_sha256": "c7c90b146e276474e02f0c63866a901853f93c753d8ff60c7852f3a6e42bbd1b",
+      "requested": {
+        "auto_gpu_experts": 2700,
+        "auto_prefill": true,
+        "experts_mode": "auto",
+        "gpu_experts": null,
+        "gpu_mib": null,
+        "host_headroom_mib": 2048,
+        "host_mib": null,
+        "no_profile": true,
+        "ple_queue_depth": null,
+        "prefill_chunk": null,
+        "prefill_mode": "auto",
+        "threads": 8,
+        "trust_verified": true
+      },
+      "retry": {
+        "cached": 32767,
+        "generated": 128,
+        "hits": 1,
+        "output_sha256": "b603ba722103f004b945fbae94922882d61063cb35e1f7cb27fcce24a51f9610",
+        "reported_choices_sha256": "fac991bb86776b19c4e60b2230f094eb30b37f7c45f010d7853ca75f26722241"
+      },
+      "settings": {
+        "ctx": 262144,
+        "elastic": true,
+        "gpu_experts": 2700,
+        "greedy": true,
+        "host_headroom": 2147483648,
+        "kv_k": "q8",
+        "kv_v": "q8",
+        "limit": 128,
+        "ple_queue_depth": 16,
+        "prefill_tile": 8192,
+        "speculation": "mtp-2",
+        "thinking": false,
+        "threads": 8,
+        "vocab_policy": "adaptive"
+      }
+    }
+  },
+  "offline": true,
+  "provenance": {
+    "driver": null,
+    "pack_name": "UD-IQ4_XS-Q8.spud",
+    "pack_name_sha256": "05b92fa72b320fbeb8ebc2b8dc5a51ea81e474365b2e10b115699253cfccb053",
+    "pack_sha256": null,
+    "ple_sha256": null,
+    "reported_binary_sha256": "0c58cae7d33736213ebc23579a5de973dd7fb76852fd2e9410909d6ed889628e",
+    "reported_commit": null
+  },
+  "retokenized": false,
+  "schema": 1
+}

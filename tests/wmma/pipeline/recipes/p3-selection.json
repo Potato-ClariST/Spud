@@ -1,0 +1,14 @@
+{
+  "q5_in": "q5x_lap",
+  "q5_out": "q5x_lap",
+  "q5_in_full": "q5x_lap",
+  "q5_out_full": "q5x_lap",
+  "mixed": "gqax_dense_chain_q",
+  "sparse": "gqax_align_deep",
+  "scan": "gdnx_fac",
+  "hc": "hcx_cols",
+  "xxs": "balanced_inline_10",
+  "iq3s": "balanced_inline_12",
+  "conv": "convx_stream",
+  "hcdown": "hcxd_next"
+}

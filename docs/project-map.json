@@ -1,0 +1,235 @@
+{
+  "muse": {
+    "name": "Muse dense layer",
+    "terms": "muse glimmer",
+    "entry": [
+      "crates/spud/src/resident/transformer/layer.rs#layer",
+      "crates/spud-format/src/families/muse.rs"
+    ],
+    "watch": [
+      "crates/spud/src/resident/transformer/"
+    ],
+    "test": "crates/spud/src/resident/transformer/tests.rs",
+    "guide": "docs/models.md",
+    "rule": "Layer owns SwiGLU and rotary positions; prefer reusing shared ops for projections."
+  },
+  "qwen4": {
+    "name": "Qwen4 MoE",
+    "terms": "qwen qwen4 ple engram",
+    "entry": [
+      "crates/spud/src/resident/forward.rs#forward",
+      "crates/spud-format/src/families/qwen4.rs",
+      "crates/spud/src/resident/gqa.rs"
+    ],
+    "watch": [
+      "crates/spud/src/resident/ple/",
+      "crates/spud/src/resident/gqa/"
+    ],
+    "test": "crates/spud/src/resident/ple/tests.rs",
+    "guide": "docs/models.md",
+    "rule": "Check PLE, routing and MTP; keep v2 pack and direct GGUF paths distinct."
+  },
+  "nano": {
+    "name": "Nano MoE",
+    "terms": "nano nemochonk gdp relu",
+    "entry": [
+      "crates/spud/src/resident/nemochonk/layer.rs#run_layer",
+      "crates/spud-format/src/families/nemochonk.rs",
+      "crates/spud/src/ops/moe_nc.rs"
+    ],
+    "watch": [
+      "crates/spud/src/resident/nemochonk/",
+      "crates/spud/src/ops/moe_nc/"
+    ],
+    "test": "crates/spud/src/resident/nemochonk/tests.rs",
+    "guide": "docs/models.md",
+    "rule": "Preserve ReLU^2, NoPE and expert ordering; verify actual residency when comparing."
+  },
+  "ffn": {
+    "name": "FFN and matrix projections",
+    "terms": "ffn swiglu glu matmul projection mmvq mmq dot4 gate_up",
+    "entry": [
+      "crates/spud/src/ops/linear.rs#project",
+      "crates/spud/src/ops/linear.rs#pair",
+      "crates/spud/src/ops/moe.rs",
+      "crates/spud/quants.hip"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/projection/",
+      "crates/spud/src/ops/dispatch",
+      "crates/spud/kernels/shared/decode/iq",
+      "crates/spud/kernels/shared/iq/",
+      "crates/spud/kernels/shared/split/",
+      "crates/spud/mmvq",
+      "crates/spud/mmq"
+    ],
+    "test": "crates/spud/src/ops/tests/operands.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Verify weight format, activation layout and single/multi-row dispatch before inspecting HIP kernels."
+  },
+  "attention": {
+    "name": "Attention and split merge",
+    "terms": "attention attn gqa softmax",
+    "entry": [
+      "crates/spud/src/ops/attn.rs#merge_splits",
+      "crates/spud/ops/attention.hip",
+      "crates/spud/src/resident/gqa.rs"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/attention/",
+      "crates/spud/kernels/shared/gqa/",
+      "crates/spud/kernels/shared/decode/attention/"
+    ],
+    "test": "crates/spud/src/ops/tests/attention.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Preserve masking, gate rounding and split-merge order."
+  },
+  "norm": {
+    "name": "Normalization and position",
+    "terms": "rmsnorm norm rope layernorm rotary position",
+    "entry": [
+      "crates/spud/src/ops/norm.rs#Norm",
+      "crates/spud/src/ops/rope.rs#Rope",
+      "crates/spud/ops/rows.hip"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/norm/",
+      "crates/spud/kernels/shared/rope/",
+      "crates/spud/kernels/shared/decode/norm/",
+      "crates/spud/kernels/shared/decode/position/"
+    ],
+    "test": "crates/spud/src/ops/tests/arithmetic.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Preserve accumulation precision, gain order and unrotated suffix dimensions."
+  },
+  "selection": {
+    "name": "Sampling and selection",
+    "terms": "sampling sample topk top-k greedy argmax",
+    "entry": [
+      "crates/spud/src/ops/sample.rs#queue",
+      "crates/spud/ops/select.hip",
+      "crates/spud/decode.hip"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/selection/",
+      "crates/spud/src/ops/sample/"
+    ],
+    "test": "crates/spud/src/resident/tests.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Check tie-breaking, -inf masks, non-finite rejection and exact token IDs."
+  },
+  "memory": {
+    "name": "Residency and KV cache",
+    "terms": "kv cache residency placement offload vram scratch memory",
+    "entry": [
+      "crates/spud/src/plan/mod.rs",
+      "crates/spud/src/ops/kv.rs#Cache",
+      "crates/spud/src/resident/nemochonk/placement.rs"
+    ],
+    "watch": [
+      "crates/spud/src/plan/",
+      "crates/spud/src/ops/kv/",
+      "crates/spud/src/resident/residency/"
+    ],
+    "test": "crates/spud/src/resident/residency/tests.rs",
+    "guide": "docs/configuration.md",
+    "rule": "Check VRAM budgets, scratch reservations, commit and rollback."
+  },
+  "draft": {
+    "name": "Speculative decoding",
+    "terms": "dflash draft mtp ngram verify rollback speculative",
+    "entry": [
+      "crates/spud/src/resident/dflash.rs#capture",
+      "crates/spud/src/resident/mtp.rs",
+      "crates/spud/src/resident/ngram.rs"
+    ],
+    "watch": [
+      "crates/spud/src/resident/dflash/",
+      "crates/spud/src/resident/mtp/"
+    ],
+    "test": "crates/spud/src/resident/dflash/tests.rs",
+    "guide": "docs/configuration.md",
+    "rule": "Require actual proposal and verification counters; fallback does not count as draft acceptance."
+  },
+  "format": {
+    "name": "GGUF and model onboarding",
+    "terms": "gguf architecture adapter model quant encoding format",
+    "entry": [
+      "crates/spud-format/src/families/mod.rs#schema",
+      "crates/spud-format/src/capabilities.rs#dense_type",
+      "crates/spud-gguf/src/gguf.rs#encoding"
+    ],
+    "watch": [
+      "crates/spud-format/src/families/",
+      "crates/spud/kernels/shared/quant/",
+      "crates/spud-gguf/src/"
+    ],
+    "test": "crates/spud/src/ops/tests/formats.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Check schema, tensor roles, dimensions, chat template and cache layout first; format registration does not establish device validation."
+  },
+  "serve": {
+    "name": "CLI, serving and auto-tuning",
+    "terms": "serve cli api optimize profile auto tuning",
+    "entry": [
+      "crates/spud/src/main.rs#Command",
+      "crates/spud/src/native/optimize.rs",
+      "crates/spud/src/resident/serve/mod.rs#run"
+    ],
+    "watch": [
+      "crates/spud/src/resident/serve/",
+      "crates/spud/src/native/"
+    ],
+    "test": "crates/spud/src/resident/serve/api/tests.rs",
+    "guide": "docs/api.md",
+    "rule": "Preserve user profiles; run tests in an isolated environment."
+  },
+  "bench": {
+    "name": "Speed and numerical validation",
+    "terms": "bench strata benchmark speed gate perf accuracy validation",
+    "entry": [
+      "tests/speed_gate.py#sample",
+      "tests/bench_long_tasks.py",
+      "tests/bench_long_holdout.py"
+    ],
+    "watch": [
+      "tests/wmma/",
+      "tests/bench_"
+    ],
+    "test": "tests/test_speed_gate.py",
+    "guide": "docs/benchmarks.md",
+    "rule": "Keep short probes, long holdouts and formal acceptance separate; historical comparisons do not represent the working tree."
+  },
+  "decode": {
+    "name": "Inference and decoding",
+    "terms": "decode prefill inference",
+    "entry": [
+      "crates/spud/src/resident/sequence.rs",
+      "crates/spud/src/resident/forward.rs#forward",
+      "crates/spud/src/resident/transformer/layer.rs#layer",
+      "crates/spud/src/resident/nemochonk/layer.rs#run_layer"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/decode/"
+    ],
+    "test": "crates/spud/src/resident/tests.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Trace actual runtime dispatch, token commits, quantization and fallbacks."
+  },
+  "wmma": {
+    "name": "Matrix precision trials",
+    "terms": "int8 fp8 wmma bf8 fp16 bf16",
+    "entry": [
+      "crates/spud/prompt16.hpp",
+      "crates/spud/kernels/shared/int8/matrix.hpp"
+    ],
+    "watch": [
+      "crates/spud/kernels/shared/int8/",
+      "crates/spud/kernels/shared/half/",
+      "crates/spud/prompt16"
+    ],
+    "test": "crates/spud/src/ops/tests/operands.rs",
+    "guide": "docs/architecture.md",
+    "rule": "Keep trials separate from production Auto; retain frozen candidates and approved thresholds."
+  }
+}

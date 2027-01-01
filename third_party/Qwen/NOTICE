@@ -1,0 +1,6 @@
+Spud attribution for the Qwen4 text encoder
+Copyright Qwen
+
+Spud adapts encoding_qwen4.py in Rust. The source is licensed under
+Apache-2.0. See the Apache License in the root LICENSE file.
+https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/encoding_qwen4.py

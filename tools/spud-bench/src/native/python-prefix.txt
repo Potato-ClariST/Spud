@@ -1,0 +1,61 @@
+"""Summarize resident operator or group timings and optional local route traces."""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+
+
+def route_stats(report, lines):
+    """Check the trace against the streamed portion of this report, one layer at a time."""
+    tile = report["placement"]["reserve"]["prefill_tile"]
+    experts = report["placement"]["gpu_experts"]
+    capacity = 16 if report["placement"].get("kernels", {}).get("stage_16") else 8
+    prompt = report["prompt_tokens"]
+    if tile < 128 or not report["profile"].get("sync_groups"):
+        raise ValueError("expected --profile-groups output")
+    stream = report["stream"]
+    cycle = stream.get("expert_cycle_bytes", [1664 * 1024] * 40)
+    if len(cycle) != 40 or any(type(n) is not int or n <= 0 for n in cycle):
+        raise ValueError("invalid per-layer weight sizes")
+    staged_bytes = 0
+    stats = defaultdict(Counter)
+    rows = iter(lines)
+    for pos in range(0, prompt, tile):
+        n = min(tile, prompt - pos)
+        for layer in range(40):
+            # Mixed formats also stage short multi-token tiles. Reference
+            # layers use CPU overflow for these tails and have no trace row.
+            if n == 1 or (n < 128 and cycle[layer] == 1664 * 1024):
+                continue
+            line = next(rows, None)
+            if line is None:
+                raise ValueError("incomplete route trace")
+            row = json.loads(line)
+            first = (experts + 39 - layer) // 40
+            ids = row["ids"]
+            if (row["position"], row["layer"], row["resident"], len(ids)) != (pos, layer, first, n * 8):
+                raise ValueError(f"trace mismatch at position {pos}, layer {layer}")
+            if any(len(set(ids[i:i+8])) != 8 for i in range(0, len(ids), 8)):
+                raise ValueError("duplicate expert in top eight")
+            runs = Counter(ids)
+            missing = 0
+            for expert, length in runs.items():
+                if type(expert) is not int or not 0 <= expert < 256 or length > n:
+                    raise ValueError("invalid route")
+                group = stats["resident" if expert < first else "staged"]
+                missing += expert >= first
+                group.update(runs=1, pairs=length)
+                for width in (16, 32, 64):
+                    group[width] += -length % width
+            staged_bytes += missing * cycle[layer]
+            stats["staged"]["transfers"] += (missing + capacity - 1) // capacity
+    staged = stats["staged"]
+    if (next(rows, None) is not None or staged["runs"] != stream["triples"]
+            or ("transfers" in stream and stream["transfers"] != staged["transfers"])
+            or staged["pairs"] != stream["pairs"] or staged_bytes != stream["weight_bytes"]):
+        raise ValueError("trace and streamed weights disagree")
+    return stats
+
+
+def summarize(report):

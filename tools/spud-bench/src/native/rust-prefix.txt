@@ -1,0 +1,195 @@
+//! Token-at-a-time Gated DeltaNet and Qwen Sparse Attention.
+//! Equations 1–16 in https://arxiv.org/abs/2608.30320
+use crate::{Layer, dot, rms, sigmoid};
+use anyhow::{Result, ensure};
+use std::collections::VecDeque;
+
+#[derive(Clone, Default)]
+pub(crate) struct Conv(VecDeque<Vec<f32>>);
+impl Conv {
+    pub fn step(&mut self, x: Vec<f32>, w: &[f32], dilation: usize) -> Vec<f32> {
+        assert_eq!(x.len() * 4, w.len());
+        self.0.push_front(x);
+        let mut out = vec![0.; w.len() / 4];
+        for (i, history) in self.0.iter().step_by(dilation).take(4).enumerate() {
+            for (j, (v, h)) in out.iter_mut().zip(history).enumerate() {
+                *v += w[j * 4 + 3 - i] * h;
+            }
+        }
+        self.0.truncate(3 * dilation);
+        for y in &mut out {
+            *y *= sigmoid(*y);
+        }
+        out
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Delta {
+    conv: Conv,
+    memory: Vec<f32>,
+}
+
+fn unit(x: &mut [f32]) {
+    let inv = (dot(x, x) + 1e-6).sqrt().recip();
+    for y in x {
+        *y *= inv;
+    }
+}
+
+// State is stored transposed, one contiguous row per value component.
+fn update(
+    memory: &mut [f32],
+    q: &[f32],
+    k: &[f32],
+    v: &[f32],
+    decay: f32,
+    beta: f32,
+    out: &mut [f32],
+) {
+    let scale = (q.len() as f32).sqrt().recip();
+    for ((row, &value), y) in memory.chunks_exact_mut(k.len()).zip(v).zip(out) {
+        for w in &mut *row {
+            *w *= decay;
+        }
+        let correction = beta * (value - dot(row, k));
+        for (w, key) in row.iter_mut().zip(k) {
+            *w += correction * key;
+        }
+        *y = scale * dot(row, q);
+    }
+}
+
+impl Delta {
+    pub fn step(&mut self, l: &mut Layer<'_>, x: &[f32]) -> Result<Vec<f32>> {
+        let mut fused = l.mv("attn_qkv_gate", x)?;
+        let z = fused.split_off(8192);
+        let mut qkv = self.conv.step(fused, &l.get("ssm_conv1d.weight")?, 1);
+        let ba = l.mv("ssm_beta_alpha", x)?;
+        l.trace("beta_alpha", &ba)?;
+        let bias = l.get("ssm_dt.bias")?;
+        let a = l.get("ssm_a")?;
+        let norm = l.get("ssm_norm.weight")?;
+        for head in qkv[..4096].as_chunks_mut::<128>().0 {
+            unit(head);
+        }
+        l.trace("q_conv_predelta", &qkv[..2048])?;
+        l.trace("k_conv_predelta", &qkv[2048..4096])?;
+        let mut y = vec![0.; 4096];
+        self.memory.resize(32 * 128 * 128, 0.);
+        for (h, mem) in self
+            .memory
+            .as_chunks_mut::<{ 128 * 128 }>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            let start = h % 16 * 128;
+            let q = &qkv[start..start + 128];
+            let k = &qkv[2048 + start..2048 + start + 128];
+            let v = &qkv[4096 + h * 128..4096 + (h + 1) * 128];
+            let dt = ba[32 + h] + bias[h];
+            let softplus = dt.max(0.) + (-dt.abs()).exp().ln_1p();
+            // The pack stores the negative exponential of A directly.
+            let decay = (a[h] * softplus).exp();
+            let head = &mut y[h * 128..(h + 1) * 128];
+            update(mem, q, k, v, decay, sigmoid(ba[h]), head);
+            rms(head, &norm);
+            for (val, gate) in head.iter_mut().zip(&z[h * 128..]) {
+                *val *= sigmoid(*gate);
+            }
+        }
+        l.trace("final_output", &y)?;
+        l.mv("ssm_out", &y)
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Sparse {
+    pub q8: bool,
+    keys: Vec<Vec<f32>>,
+    values: Vec<Vec<f32>>,
+    blocks: Vec<Vec<f32>>,
+    pending: Vec<f32>,
+}
+
+/// Scalar Q8 storage oracle. Round the scale to binary16 before coding.
+/// The reference retains expanded samples for its ordinary dot products.
+pub fn roundtrip_q8(x: &mut [f32]) -> Result<()> {
+    ensure!(x.len().is_multiple_of(32), "incomplete Q8 group");
+    for group in x.as_chunks_mut::<32>().0 {
+        let max = group.iter().map(|x| x.abs()).fold(0., f32::max);
+        let scale = half::f16::from_f32(max / 127.).to_f32();
+        ensure!(
+            scale.is_finite() && group.iter().all(|v| v.is_finite()),
+            "invalid Q8 input"
+        );
+        for v in group {
+            *v = if scale == 0. {
+                0.
+            } else {
+                (*v / scale).round_ties_even().clamp(-127., 127.) * scale
+            };
+        }
+    }
+    Ok(())
+}
+
+fn rotary(x: &mut [f32], pos: usize) {
+    for i in 0..32 {
+        let theta = pos as f64 * 1e7f64.powf(-(i as f64) / 32.);
+        let (sin, cos) = theta.sin_cos();
+        let (a, b) = (x[i], x[i + 32]);
+        x[i] = a * cos as f32 - b * sin as f32;
+        x[i + 32] = a * sin as f32 + b * cos as f32;
+    }
+}
+
+pub(crate) fn softmax(values: &mut [f32]) {
+    let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let mut sum = 0.;
+    for v in &mut *values {
+        *v = (*v - max).exp();
+        sum += *v;
+    }
+    for v in values {
+        *v /= sum;
+    }
+}
+
+fn attention_softmax(scores: &mut [f32]) -> Result<()> {
+    ensure!(
+        !scores.is_empty() && scores.iter().all(|x| x.is_finite()),
+        "invalid attention scores"
+    );
+    softmax(scores);
+    Ok(())
+}
+
+fn select(blocks: &[Vec<f32>], query: &[f32], tokens: usize) -> Vec<usize> {
+    if blocks.len() <= 512 {
+        return (0..tokens).collect();
+    }
+    let scores: Vec<f32> = blocks
+        .iter()
+        .map(|key| {
+            query
+                .as_chunks::<128>()
+                .0
+                .iter()
+                .map(|q| dot(q, key).max(0.))
+                .sum()
+        })
+        .collect();
+    let mut order: Vec<_> = (0..blocks.len()).collect();
+    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
+    order.truncate(512);
+    order.sort_unstable();
+    order
+        .into_iter()
+        .flat_map(|i| 4 * i..4 * i + 4)
+        .chain(blocks.len() * 4..tokens)
+        .collect()
+}
+
+impl Sparse {

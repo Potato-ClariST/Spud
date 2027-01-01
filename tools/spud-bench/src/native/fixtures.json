@@ -1,0 +1,163 @@
+{
+  "general": {
+    "summary": [
+      {
+        "role": "user",
+        "content": "Summarize the following meeting notes for residents in four short English bullet points. Give only the final arrangements. Keep the exact date, venue, opening hours, number of free places and booking contact. No heading.\n\nThe harbour heritage group had pencilled in 6 May at the old library. The library roof will still be under repair. After a call with the volunteers, the committee confirmed 13 May at Cedar Hall instead. The public can visit from 10:00 to 16:00. Volunteers arrive an hour earlier. There are 48 free places. The committee decided against a waiting list. Visitors must email visits@example.org to book. The caretaker will collect the keys."
+      }
+    ],
+    "hk": [
+      {
+        "role": "user",
+        "content": "請用香港繁體中文，將以下資料改寫成一段自然有禮嘅屋苑通告。只輸出通告，保留阿拉伯數字、日期、時間同地名，唔好加插其他資料。\n青松苑會喺8月16日進行水缸清洗。第3座嘅住戶由上午9時至下午2時暫停供水。管理處提醒住戶預先儲水。如有查詢，請致電2345 6789。"
+      }
+    ],
+    "arithmetic": [
+      {
+        "role": "user",
+        "content": "A store opens 18 boxes of 24 pencils each. It donates 96 pencils and receives 15 more. It packs the remaining pencils in bundles of 20. Return only three integers separated by vertical bars, in this order: pencils remaining before bundling, full bundles, loose pencils."
+      }
+    ],
+    "extraction": [
+      {
+        "role": "user",
+        "content": "Extract only confirmed reservations in arrival order from the desk log. Return a JSON array with one object per reservation, keys name, arrival, guests. Use 24-hour HH:MM strings and integer guest counts. No other keys or Markdown.\n14:30 Li, party of 3, confirmed. 09:10 Sam, party of 4, cancelled. 11:45 Ana, party of 2, confirmed. Jo, party of 6, pending at noon. 10:15 Mo, party of 1, confirmed."
+      }
+    ],
+    "dialogue": [
+      {
+        "role": "user",
+        "content": "Our book club meets at Willow Room on Tuesday at 19:00. Kai brings tea."
+      },
+      {
+        "role": "assistant",
+        "content": "Tuesday at 19:00 in Willow Room. Kai brings tea."
+      },
+      {
+        "role": "user",
+        "content": "Correction: move it to Friday at 18:30. Keep the room and tea arrangement."
+      },
+      {
+        "role": "assistant",
+        "content": "Updated."
+      },
+      {
+        "role": "user",
+        "content": "Give only the current day, time, room and tea volunteer in that order, separated by |."
+      }
+    ],
+    "story": [
+      {
+        "role": "user",
+        "content": "Write a 180 to 260 word English short story for a school magazine. An apprentice clockmaker finds a blue feather inside a tide clock and must return it to a heron. Use exactly three paragraphs separated by blank lines, no title. Include the phrases 'blue feather' and 'tide clock' and the word 'heron'. End with the exact sentence 'The harbour kept its time.'"
+      }
+    ]
+  },
+  "vocab": {
+    "english": "Write a 160 to 190 word invitation to a book exchange at Coral Hall on Saturday. Cover arrival, a quiet reading corner and how to donate unsold books. Mention Coral Hall and Saturday.",
+    "hk": "請用香港繁體中文寫一篇約三百字的社區廚房通訊，介紹海晴中心的新計劃。必須提及海晴中心、義工、惜食和星期日的活動。不要加入聯絡資料。",
+    "en_to_hk": "Write only in Hong Kong Traditional Chinese. Expand this English brief into a clear 200-character passenger notice. Ferry departures will move from pier 18 to pier 27 for maintenance. Include both numbers as digits, boarding advice and directions for wheelchair users.",
+    "hk_to_en": "請只用英文寫一封約一百五十字的博物館邀請函，通知會員新展覽將於九月在海港博物館開幕。詳述參觀重點及預約流程，請使用英文館名 Harbour Museum 和月份 September。",
+    "mixed": "請用香港繁體中文寫一段約二百五十字嘅 team 提醒。星期五要做 onboarding workshop，請提及星期五，保留三個英文詞組 check-in、Wi-Fi、feedback form，講清楚同事嘅分工同時間安排。",
+    "bilingual": "Write a staff handover about a delayed shipment at Harbour Depot. Start with an English section of about 120 words. Then translate it into about 200 characters of 香港繁體中文. Use Harbour Depot and 海港貨倉 as the two names. Include follow-up steps in both languages.",
+    "python": "Write just one Python function named split_batches(items, size) and four plain assert examples. Preserve input order, include the short final batch and raise ValueError on size below one.",
+    "budget": "請用香港繁體中文思考：社區中心要買最少97本單行簿。甲包每包12本售75元，最多供應5包。乙包每包8本售52元，供應不限。可混合購買，只能買整包。找出最低總費用。答案只寫甲包數量、乙包數量、總費用及多買的本數四個整數，以半形 | 分隔。",
+    "cantonese": "淨係用香港繁體字寫一段約二百五十字嘅口語廣東話對話，唔好夾英文，唔使旁白。阿晴同阿樂約咗去西貢行山，點知落大雨，兩個人一齊諗吓改去邊度好。寫最少八句，每句另起一行，用阿晴或者阿樂開頭，對話入面要提到西貢。",
+    "hk_first": "先用香港繁體中文寫一篇約二百字的書店活動通告，然後另起一段寫約一百二十個單字的英文版。通告要介紹週末故事會，說明家長如何報名及需要帶備甚麼。中文版只用書店名稱「山嵐書屋」，英文版只用 Hilltop Books。必須中文在前，英文在後。"
+  },
+  "reasoning": {
+    "schedule": "Plan the morning programme for a team retreat. One room has five consecutive 30-minute slots starting at 09:00, 09:30, 10:00, 10:30 and 11:00. Each of Audit, Briefing, Coaching, Demo and Interview takes one slot and must happen exactly once. Demo starts immediately after Briefing ends. Coaching starts exactly one hour after Audit starts. Interview must take place after Demo. Return only the five session names in chronological order on one line, separated by |.",
+    "budget": "香港一間社區中心舉辦工作坊，參加者有62名成人、18名學生及6名義工。場租為港幣3200元。每人均獲一份45元午餐及一份教材，義工也不例外。教材每箱8份，每箱48元，只能整箱購買，買足夠分發的最少箱數。另須預留500元應急。成人票價須為4元的正整數倍，學生付成人票價的75%，義工免費。沒有其他收入或開支。成人票價最低要多少才可支付所有開支並預留應急費？只在一行依次列出成人票價、學生票價、扣除所有開支及應急費後的餘款。用半形 | 分隔三個整數，不加單位或解釋。",
+    "travel": "Use only this final travel notice. For one traveller, find the cheapest same-day trip to reach the museum door by 10:00. Buy one ticket from each list. Allow at least 15 minutes at the pier between arrival and departure. The walk from the last stop to the museum door takes 12 minutes. There are no other costs.\nStation to pier, with departure, arrival and fare in dollars\nLark 08:10 08:47 27\nReed 08:30 09:00 18\nMoss 08:38 09:11 13\nPier to last stop, in the same format\nBlue 09:00 09:35 7\nGold 09:05 09:40 20\nJade 09:18 09:46 16\nPlum 09:27 09:50 8\nReturn only the first service name, second service name, total fare as an integer and arrival time at the museum door in HH:MM format, separated by | on one line.",
+    "capacity": "書展完結後要一次運走100本大小相同的書。手推車最多放8個箱。大箱每個可放18本，租金53元，現有4個。小箱每個可放11本，租金35元，現有9個。可以混用大小箱，箱子毋須裝滿。請找出租金總額最低的可行方案。只在一行依次列出所租大箱數、所租小箱數、租金總額、所租箱子合共還可多放的書本數目。用半形 | 分隔四個整數，不加單位或解釋。"
+  },
+  "answers": {
+    "schedule": [
+      "briefing",
+      "demo",
+      "audit",
+      "interview",
+      "coaching"
+    ],
+    "budget": [
+      "108",
+      "81",
+      "56"
+    ],
+    "travel": [
+      "reed",
+      "jade",
+      "34",
+      "09:58"
+    ],
+    "capacity": [
+      "2",
+      "6",
+      "316",
+      "2"
+    ]
+  },
+  "edit": [
+    {
+      "role": "user",
+      "content": "Return only a complete Python module, no Markdown, imports or annotations. Keep add(a, b) and implement the following changes together.\nCurrent module\ndef add(a, b):\n    return a + b\n\n1. implement merge_ranges(ranges) for scheduling. Accept unsorted (start, end) tuples, skip empty or reversed ranges (start >= end), merge touching or overlapping ranges, and return a sorted list of tuples without mutating input\n2. switch to HTTP text processing. Implement parse_headers(lines) returning a dict from lowercase names to lists of values in arrival order. Split on the first colon, trim both sides, keep empty values, skip malformed lines and empty names\n3. switch to dependency graphs. Implement build_order(deps) for a dict mapping task names to lists of prerequisites. Include prerequisite-only names, always choose the smallest currently available name alphabetically, ignore duplicate edges, return None on cycles and don't mutate input\n4. change parse_headers only. Also skip lines starting with a hash after trimming whitespace, even if they contain a colon"
+    }
+  ],
+  "thinking": {
+    "python": [
+      "Complete this Python function. Reply only with the missing return statement, using a + b. No markdown.\ndef add(a, b):\n    ...",
+      "return a + b"
+    ],
+    "retrieval": [
+      "The identifier is CORAL-731. Reply only with the identifier.",
+      "CORAL-731"
+    ],
+    "hk": [
+      "Copy this text exactly once, without explanation or translation. Output only the following text:\n海晴中心將於星期六下午三時舉行換書活動。",
+      "海晴中心將於星期六下午三時舉行換書活動。"
+    ],
+    "tool": [
+      "Call lookup with key abc.",
+      "abc"
+    ],
+    "intervals": [
+      "A scheduling service accepts half-open integer intervals [start,end). It discards empty or reversed intervals and merges overlapping or touching ones. Input: [[8,12],[2,5],[4,8],[14,14],[10,11],[16,13],[20,23],[17,20],[23,24]]. Return only the sorted merged intervals as a JSON array.",
+      [
+        [
+          2,
+          12
+        ],
+        [
+          17,
+          24
+        ]
+      ]
+    ]
+  },
+  "depth": [
+    [
+      "warm",
+      "warm",
+      "off",
+      "List the integers from 1 to 40, separated by commas."
+    ],
+    [
+      "test",
+      "letter",
+      "off",
+      "Write a 200 to 280 word letter in English to residents of Maple Court. Explain why the reading room will close on 12 June and reopen on 18 June, what alternatives are available in Birch Hall, and how volunteers can help. Use a warm, practical tone."
+    ],
+    [
+      "test",
+      "minutes",
+      "off",
+      "請用香港繁體中文寫一份約四百字的會議紀錄，清晰分開已落實和仍待確認的事項。十月十二日舉行社區清潔日，陳先生負責物資，何小姐負責招募，預算三千元。雨天後備日期仍待確認。請列出負責人和跟進事項，不要自行補充會議決定。"
+    ],
+    [
+      "test",
+      "sql",
+      "off",
+      "Given tables orders(id,customer_id,total,ordered_at) and customers(id,name), show a PostgreSQL query ranking the top three customers per month including ties. Explain missing months and null totals, and provide a small worked example with expected rows."
+    ]
+  ]
+}

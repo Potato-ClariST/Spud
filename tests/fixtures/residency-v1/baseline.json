@@ -1,0 +1,642 @@
+{
+  "9f82a1f7d1d13385de40f8e18534fd66737ae4fe9e2063001471448be39237fa": {
+    "pack": "UD-Q4_K_XL-Q8",
+    "suite": "a74abb13a4a4531b35c08b48c6efe30946371699a4d1e80711c393aaa7f2ee8f",
+    "manifest": "9f82a1f7d1d13385de40f8e18534fd66737ae4fe9e2063001471448be39237fa",
+    "executable": "8214314b152b5c1c1d2fc2bc9db0ff2bfe6a1d8c72468195c2aae6db89f0914f",
+    "settings": {
+      "gpu_experts": 3685,
+      "threads": 8,
+      "prefill_tile": 6144,
+      "ple_queue_depth": 16,
+      "configured_depth": "mtp-2",
+      "kv_k": "q8",
+      "kv_v": "q8",
+      "rolling_experts": true,
+      "ctx": 65536,
+      "Kernel settings": {
+        "rdna4": true,
+        "kv_v": "q8",
+        "packed_kv": true,
+        "stream_experts": true,
+        "compact_routing": false,
+        "gpu_prompt_groups": true,
+        "gpu_prompt_softmax": false,
+        "early_stage": true,
+        "prefetch_experts": true,
+        "stage_16": true,
+        "host_gather": false,
+        "wide_experts": true,
+        "cpu_short_tiles": false,
+        "fp32_scan": false,
+        "fused_decode": true,
+        "wmma_scores": true,
+        "device_routing": true
+      },
+      "Serving settings": {
+        "paired_mmq": true,
+        "rolling_experts": true,
+        "mapped_embedding_bytes": 286064640,
+        "ple_queue_depth": 16,
+        "speculation": "mtp-2"
+      },
+      "device": "AMD Radeon RX 9070 XT | gfx1201 wave32"
+    },
+    "digests": [
+      "a6bb569d59f3e9382f3d7f80f818341132ebd310de9404c43b2b70f84dbd93b9",
+      "1c2e901d53e4ae4663ad62233b5de58c685f7cc0d02aae21805683c1d091bea5",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "1c2e901d53e4ae4663ad62233b5de58c685f7cc0d02aae21805683c1d091bea5",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "1c2e901d53e4ae4663ad62233b5de58c685f7cc0d02aae21805683c1d091bea5",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "a7ce614c3ac6c1b1c103ed7e118e9f3c6ab79f48d882783478bc9227a1fd5837",
+      "cfe04338ca23d3d3f9001b9ba088c5a90e456ebf8a9ae74bc0d3256443900509",
+      "a7ce614c3ac6c1b1c103ed7e118e9f3c6ab79f48d882783478bc9227a1fd5837",
+      "cfe04338ca23d3d3f9001b9ba088c5a90e456ebf8a9ae74bc0d3256443900509",
+      "a8ddce8c5423007a4a521679f838a07786dae9c9fe6bf751f1d6e8cc28e6dca9",
+      "61dedba82d09b57de7fb49c619f8302c50269c726784dbd844c5b46fdfcd9cd0",
+      "a8ddce8c5423007a4a521679f838a07786dae9c9fe6bf751f1d6e8cc28e6dca9",
+      "61dedba82d09b57de7fb49c619f8302c50269c726784dbd844c5b46fdfcd9cd0"
+    ],
+    "scores": {
+      "code": {
+        "runs": 3,
+        "intervals": 765,
+        "decode_tps": 96.93312094885285,
+        "ttft_s": 2.3141337666666666,
+        "total_s": 4.944813533333333,
+        "mapped_mb": 176.87234760784312,
+        "verify_ms": 9.19922653594771,
+        "refresh_ms": 123.53886666666666
+      },
+      "count": {
+        "runs": 3,
+        "intervals": 765,
+        "decode_tps": 136.97218596239207,
+        "ttft_s": 2.0929279,
+        "total_s": 3.9546197333333333,
+        "mapped_mb": 87.4676866509804,
+        "verify_ms": 6.252543006535948,
+        "refresh_ms": 107.69720000000001
+      },
+      "csv": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 104.89380612769871,
+        "ttft_s": 1.9870127499999999,
+        "total_s": 4.41804285,
+        "mapped_mb": 162.28168884705883,
+        "verify_ms": 8.44560843137255,
+        "refresh_ms": 121.6631
+      },
+      "handover": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 118.7287779584447,
+        "ttft_s": 1.54438245,
+        "total_s": 3.6921347,
+        "mapped_mb": 84.14462594509804,
+        "verify_ms": 7.318392352941177,
+        "refresh_ms": 99.8155
+      },
+      "short-a": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 146.7775126604958,
+        "ttft_s": 0.52454375,
+        "total_s": 2.2618671,
+        "mapped_mb": 75.1321088,
+        "verify_ms": 6.022507647058825,
+        "refresh_ms": 42.0602
+      },
+      "short-b": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 140.00889138818488,
+        "ttft_s": 0.4670876,
+        "total_s": 2.2884005,
+        "mapped_mb": 70.95221308235294,
+        "verify_ms": 6.222194901960785,
+        "refresh_ms": 41.911699999999996
+      },
+      "long": {
+        "runs": 10,
+        "intervals": 2550,
+        "decode_tps": 112.65898419281793,
+        "ttft_s": 2.02839754,
+        "total_s": 4.29186549,
+        "mapped_mb": 128.58727323607843,
+        "verify_ms": 7.788331019607843,
+        "refresh_ms": 113.66654
+      },
+      "short": {
+        "runs": 4,
+        "intervals": 1020,
+        "decode_tps": 143.31332683974094,
+        "ttft_s": 0.495815675,
+        "total_s": 2.2751338,
+        "mapped_mb": 73.04216094117648,
+        "verify_ms": 6.122351274509805,
+        "refresh_ms": 41.98595
+      },
+      "all": {
+        "runs": 14,
+        "intervals": 3570,
+        "decode_tps": 119.99212690313564,
+        "ttft_s": 1.5905170071428572,
+        "total_s": 3.7156564357142856,
+        "mapped_mb": 112.71724115182073,
+        "verify_ms": 7.31233680672269,
+        "refresh_ms": 93.18637142857143
+      }
+    },
+    "first_long": {
+      "ttft_s": 2.7784022999999998,
+      "prefill_ple_wait_s": 0.3991973,
+      "decode_tps": 94.21804546031778
+    },
+    "bandwidth": 534.1467635061188,
+    "automatic": {
+      "executable": "6e676418ab5a50959c800521bbcadac8a64baf76719f0d66e193e458a36eddd6",
+      "settings": {
+        "Kernel settings": {
+          "rdna4": true,
+          "kv_v": "q8",
+          "packed_kv": true,
+          "stream_experts": true,
+          "compact_routing": false,
+          "gpu_prompt_groups": true,
+          "gpu_prompt_softmax": false,
+          "early_stage": true,
+          "prefetch_experts": true,
+          "stage_16": true,
+          "host_gather": false,
+          "wide_experts": true,
+          "cpu_short_tiles": false,
+          "fp32_scan": false,
+          "fused_decode": true,
+          "wmma_scores": true,
+          "device_routing": true,
+          "q8_prompt": false
+        },
+        "Serving settings": {
+          "paired_mmq": true,
+          "rolling_experts": true,
+          "mapped_embedding_bytes": 286064640,
+          "ple_queue_depth": 64,
+          "speculation": "mtp-2",
+          "window_cache": true,
+          "replay_delta": true,
+          "gpu_sampling": true,
+          "decode_promote": true
+        },
+        "device": "AMD Radeon RX 9070 XT | gfx1201 wave32",
+        "gpu_experts": 3685,
+        "threads": 8,
+        "prefill_tile": 6144,
+        "ple_queue_depth": 64,
+        "configured_depth": "mtp-2",
+        "kv_k": "q8",
+        "kv_v": "q8",
+        "rolling_experts": true,
+        "ctx": 65536
+      },
+      "scores": {
+        "code": {
+          "runs": 3,
+          "intervals": 765,
+          "decode_tps": 105.24641839215417,
+          "ttft_s": 1.6239797666666667,
+          "total_s": 4.046865066666666,
+          "mapped_mb": 151.94871767843136,
+          "verify_ms": 8.366362614379085,
+          "refresh_ms": 5.3927000000000005
+        },
+        "count": {
+          "runs": 3,
+          "intervals": 765,
+          "decode_tps": 156.60269511395907,
+          "ttft_s": 1.5024044666666667,
+          "total_s": 3.1307289333333332,
+          "mapped_mb": 67.10105750588235,
+          "verify_ms": 5.3748258823529405,
+          "refresh_ms": 4.8908
+        },
+        "csv": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 111.72072902113081,
+          "ttft_s": 1.54960295,
+          "total_s": 3.83208,
+          "mapped_mb": 132.90254255686276,
+          "verify_ms": 7.829585882352939,
+          "refresh_ms": 5.1842
+        },
+        "handover": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 119.9168736232044,
+          "ttft_s": 1.1359507999999998,
+          "total_s": 3.26242385,
+          "mapped_mb": 72.5066209882353,
+          "verify_ms": 7.160881176470589,
+          "refresh_ms": 3.79185
+        },
+        "short-a": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 155.68169979018688,
+          "ttft_s": 0.4473554,
+          "total_s": 2.08531285,
+          "mapped_mb": 63.81280476862745,
+          "verify_ms": 5.60417411764706,
+          "refresh_ms": 1.4703
+        },
+        "short-b": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 159.1590708780282,
+          "ttft_s": 0.4105717,
+          "total_s": 2.0127424,
+          "mapped_mb": 56.92548517647059,
+          "verify_ms": 5.430016274509805,
+          "refresh_ms": 2.40395
+        },
+        "long": {
+          "runs": 10,
+          "intervals": 2550,
+          "decode_tps": 121.59342026054895,
+          "ttft_s": 1.47502602,
+          "total_s": 3.57217897,
+          "mapped_mb": 106.79676526431373,
+          "verify_ms": 7.120449960784313,
+          "refresh_ms": 4.88026
+        },
+        "short": {
+          "runs": 4,
+          "intervals": 1020,
+          "decode_tps": 157.40118180202225,
+          "ttft_s": 0.42896355,
+          "total_s": 2.049027625,
+          "mapped_mb": 60.36914497254902,
+          "verify_ms": 5.517095196078432,
+          "refresh_ms": 1.937125
+        },
+        "all": {
+          "runs": 14,
+          "intervals": 3570,
+          "decode_tps": 130.04618446352586,
+          "ttft_s": 1.1761510285714285,
+          "total_s": 3.1369928714285713,
+          "mapped_mb": 93.5317308952381,
+          "verify_ms": 6.662348599439776,
+          "refresh_ms": 4.039364285714286
+        }
+      },
+      "first_long": {
+        "ttft_s": 1.8723021,
+        "prefill_ple_wait_s": 0.0610496,
+        "decode_tps": 102.85073603415064
+      },
+      "bandwidth": 530.8720577474538,
+      "digests": [
+        "a6bb569d59f3e9382f3d7f80f818341132ebd310de9404c43b2b70f84dbd93b9",
+        "0146f24bb65be8b45d052d9e4e9261cd25be60ff5ba0c14dcf5397e9d7ab760c",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "0146f24bb65be8b45d052d9e4e9261cd25be60ff5ba0c14dcf5397e9d7ab760c",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "0146f24bb65be8b45d052d9e4e9261cd25be60ff5ba0c14dcf5397e9d7ab760c",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "a196ce55a8d84df5d4175b22d613ce35f7d5dabcb0947497bb629ab3077399d0",
+        "95ac0e052a191eef819a3be1166e92e43d826ff7983294eff5508293edaf3e04",
+        "a196ce55a8d84df5d4175b22d613ce35f7d5dabcb0947497bb629ab3077399d0",
+        "95ac0e052a191eef819a3be1166e92e43d826ff7983294eff5508293edaf3e04",
+        "5ae7e91f67cd2f3de2141d2ebdb9409f71f831fdf59652401df76b8cbe300e60",
+        "9af8b769a88fe3a519d221fdc1d441f0a7be7c4e1eb8d244491184406c68c242",
+        "5ae7e91f67cd2f3de2141d2ebdb9409f71f831fdf59652401df76b8cbe300e60",
+        "9af8b769a88fe3a519d221fdc1d441f0a7be7c4e1eb8d244491184406c68c242"
+      ]
+    }
+  },
+  "32f8582499fc08c77d99a8101e13a443e4875c72bb7450f4f8312e89acc63f0b": {
+    "pack": "UD-IQ4_XS-Q8",
+    "suite": "a74abb13a4a4531b35c08b48c6efe30946371699a4d1e80711c393aaa7f2ee8f",
+    "manifest": "32f8582499fc08c77d99a8101e13a443e4875c72bb7450f4f8312e89acc63f0b",
+    "executable": "8214314b152b5c1c1d2fc2bc9db0ff2bfe6a1d8c72468195c2aae6db89f0914f",
+    "settings": {
+      "gpu_experts": 4753,
+      "threads": 8,
+      "prefill_tile": 6144,
+      "ple_queue_depth": 16,
+      "configured_depth": "mtp-2",
+      "kv_k": "q8",
+      "kv_v": "q8",
+      "rolling_experts": true,
+      "ctx": 65536,
+      "Kernel settings": {
+        "rdna4": true,
+        "kv_v": "q8",
+        "packed_kv": true,
+        "stream_experts": true,
+        "compact_routing": false,
+        "gpu_prompt_groups": true,
+        "gpu_prompt_softmax": false,
+        "early_stage": true,
+        "prefetch_experts": true,
+        "stage_16": true,
+        "host_gather": false,
+        "wide_experts": true,
+        "cpu_short_tiles": false,
+        "fp32_scan": false,
+        "fused_decode": true,
+        "wmma_scores": true,
+        "device_routing": true
+      },
+      "Serving settings": {
+        "paired_mmq": true,
+        "rolling_experts": true,
+        "mapped_embedding_bytes": 349634560,
+        "ple_queue_depth": 16,
+        "speculation": "mtp-2"
+      },
+      "device": "AMD Radeon RX 9070 XT | gfx1201 wave32"
+    },
+    "digests": [
+      "06318d201626caace777e5173cbf5a06d7409ca360bff3a26223c2c118930346",
+      "4dd6b1db956d10903634afbbe4ff26ccfa55cbad35d1946a2dc87d2c6a4aec5f",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "4dd6b1db956d10903634afbbe4ff26ccfa55cbad35d1946a2dc87d2c6a4aec5f",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "4dd6b1db956d10903634afbbe4ff26ccfa55cbad35d1946a2dc87d2c6a4aec5f",
+      "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+      "621f533433c0acf968ce42a1fe6b211e80c13f846d3704208612ae2ea0f0ee18",
+      "e1dcd8dc789e68487f366e85ac914690e1a1662694b07c6db64dbe303c85f0d9",
+      "621f533433c0acf968ce42a1fe6b211e80c13f846d3704208612ae2ea0f0ee18",
+      "e1dcd8dc789e68487f366e85ac914690e1a1662694b07c6db64dbe303c85f0d9",
+      "0b28306cc2be43434d2304c31cd247d0cb027fcff5523748ac4363a37f1bc2aa",
+      "cddfb3a9aa99cab6f61cc0a81fb9e41e78ec306ad37a061c5eaa6493088784eb",
+      "0b28306cc2be43434d2304c31cd247d0cb027fcff5523748ac4363a37f1bc2aa",
+      "cddfb3a9aa99cab6f61cc0a81fb9e41e78ec306ad37a061c5eaa6493088784eb"
+    ],
+    "scores": {
+      "code": {
+        "runs": 3,
+        "intervals": 765,
+        "decode_tps": 134.14872846820845,
+        "ttft_s": 1.9209771333333334,
+        "total_s": 3.8218524,
+        "mapped_mb": 96.7256532496732,
+        "verify_ms": 6.522383267973858,
+        "refresh_ms": 76.4203
+      },
+      "count": {
+        "runs": 3,
+        "intervals": 765,
+        "decode_tps": 183.44344496142725,
+        "ttft_s": 1.7078184666666667,
+        "total_s": 3.0978926666666666,
+        "mapped_mb": 44.77899260653595,
+        "verify_ms": 4.62487529411765,
+        "refresh_ms": 64.7472
+      },
+      "csv": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 139.9739577079391,
+        "ttft_s": 1.76494765,
+        "total_s": 3.5867151,
+        "mapped_mb": 87.27159265882354,
+        "verify_ms": 6.180843725490196,
+        "refresh_ms": 87.57005000000001
+      },
+      "handover": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 136.14418213464788,
+        "ttft_s": 1.4161291,
+        "total_s": 3.2891434000000004,
+        "mapped_mb": 53.072594823529414,
+        "verify_ms": 6.4190209803921565,
+        "refresh_ms": 42.2072
+      },
+      "short-a": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 182.50763123452776,
+        "ttft_s": 0.40868994999999997,
+        "total_s": 1.8058918,
+        "mapped_mb": 39.14041223529412,
+        "verify_ms": 4.7746384313725505,
+        "refresh_ms": 36.002399999999994
+      },
+      "short-b": {
+        "runs": 2,
+        "intervals": 510,
+        "decode_tps": 195.39258162563408,
+        "ttft_s": 0.4592902,
+        "total_s": 1.7643551,
+        "mapped_mb": 29.812197898039216,
+        "verify_ms": 4.4558172549019615,
+        "refresh_ms": 8.26445
+      },
+      "long": {
+        "runs": 10,
+        "intervals": 2550,
+        "decode_tps": 147.7197980659933,
+        "ttft_s": 1.72485403,
+        "total_s": 3.45109522,
+        "mapped_mb": 70.52023125333334,
+        "verify_ms": 5.864150509803922,
+        "refresh_ms": 68.3057
+      },
+      "short": {
+        "runs": 4,
+        "intervals": 1020,
+        "decode_tps": 188.73044269223234,
+        "ttft_s": 0.433990075,
+        "total_s": 1.78512345,
+        "mapped_mb": 34.47630506666667,
+        "verify_ms": 4.615227843137256,
+        "refresh_ms": 22.133425
+      },
+      "all": {
+        "runs": 14,
+        "intervals": 3570,
+        "decode_tps": 157.49806323705178,
+        "ttft_s": 1.3560357571428572,
+        "total_s": 2.975103285714286,
+        "mapped_mb": 60.22196662857143,
+        "verify_ms": 5.507315462184874,
+        "refresh_ms": 55.11362142857143
+      }
+    },
+    "first_long": {
+      "ttft_s": 2.2896347,
+      "prefill_ple_wait_s": 0.3260511,
+      "decode_tps": 132.49587626069825
+    },
+    "bandwidth": 527.2227359324364,
+    "automatic": {
+      "executable": "6e676418ab5a50959c800521bbcadac8a64baf76719f0d66e193e458a36eddd6",
+      "settings": {
+        "Kernel settings": {
+          "rdna4": true,
+          "kv_v": "q8",
+          "packed_kv": true,
+          "stream_experts": true,
+          "compact_routing": false,
+          "gpu_prompt_groups": true,
+          "gpu_prompt_softmax": false,
+          "early_stage": true,
+          "prefetch_experts": true,
+          "stage_16": true,
+          "host_gather": false,
+          "wide_experts": true,
+          "cpu_short_tiles": false,
+          "fp32_scan": false,
+          "fused_decode": true,
+          "wmma_scores": true,
+          "device_routing": true,
+          "q8_prompt": false
+        },
+        "Serving settings": {
+          "paired_mmq": true,
+          "rolling_experts": true,
+          "mapped_embedding_bytes": 349634560,
+          "ple_queue_depth": 64,
+          "speculation": "mtp-2",
+          "window_cache": true,
+          "replay_delta": true,
+          "gpu_sampling": true,
+          "decode_promote": true
+        },
+        "device": "AMD Radeon RX 9070 XT | gfx1201 wave32",
+        "gpu_experts": 4753,
+        "threads": 8,
+        "prefill_tile": 6144,
+        "ple_queue_depth": 64,
+        "configured_depth": "mtp-2",
+        "kv_k": "q8",
+        "kv_v": "q8",
+        "rolling_experts": true,
+        "ctx": 65536
+      },
+      "scores": {
+        "code": {
+          "runs": 3,
+          "intervals": 729,
+          "decode_tps": 154.10601199896044,
+          "ttft_s": 1.4140845333333334,
+          "total_s": 2.9909211333333334,
+          "mapped_mb": 68.31871789300412,
+          "verify_ms": 5.508966803840878,
+          "refresh_ms": 3.340766666666667
+        },
+        "count": {
+          "runs": 3,
+          "intervals": 765,
+          "decode_tps": 194.40839771089068,
+          "ttft_s": 1.2848356,
+          "total_s": 2.5965073333333333,
+          "mapped_mb": 38.047888564705886,
+          "verify_ms": 4.295327581699347,
+          "refresh_ms": 1.6326
+        },
+        "csv": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 171.3490424343552,
+          "ttft_s": 1.3661219,
+          "total_s": 2.8543123,
+          "mapped_mb": 46.95847152941176,
+          "verify_ms": 4.840333921568627,
+          "refresh_ms": 3.1278
+        },
+        "handover": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 140.02445211314748,
+          "ttft_s": 1.0514501,
+          "total_s": 2.8725606,
+          "mapped_mb": 36.68139871372549,
+          "verify_ms": 6.0731531372549,
+          "refresh_ms": 1.7136500000000001
+        },
+        "short-a": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 199.56977452372087,
+          "ttft_s": 0.3262141,
+          "total_s": 1.6039627,
+          "mapped_mb": 28.970253050980393,
+          "verify_ms": 4.214537647058824,
+          "refresh_ms": 0.76355
+        },
+        "short-b": {
+          "runs": 2,
+          "intervals": 510,
+          "decode_tps": 208.86873865274504,
+          "ttft_s": 0.3231583,
+          "total_s": 1.54402075,
+          "mapped_mb": 25.983353474509805,
+          "verify_ms": 4.101406470588234,
+          "refresh_ms": 0.0
+        },
+        "long": {
+          "runs": 10,
+          "intervals": 2514,
+          "decode_tps": 164.48437211342687,
+          "ttft_s": 1.29319044,
+          "total_s": 2.82160312,
+          "mapped_mb": 48.35613123309467,
+          "verify_ms": 5.118472871917263,
+          "refresh_ms": 2.4602999999999997
+        },
+        "short": {
+          "runs": 4,
+          "intervals": 1020,
+          "decode_tps": 204.1134013235073,
+          "ttft_s": 0.32468620000000004,
+          "total_s": 1.573991725,
+          "mapped_mb": 27.476803262745097,
+          "verify_ms": 4.157972058823529,
+          "refresh_ms": 0.381775
+        },
+        "all": {
+          "runs": 14,
+          "intervals": 3534,
+          "decode_tps": 174.24876508090642,
+          "ttft_s": 1.016474942857143,
+          "total_s": 2.4651427214285713,
+          "mapped_mb": 42.3298396287493,
+          "verify_ms": 4.841248528579514,
+          "refresh_ms": 1.8664357142857144
+        }
+      },
+      "first_long": {
+        "ttft_s": 1.6742911999999999,
+        "prefill_ple_wait_s": 0.0535147,
+        "decode_tps": 147.88647406573327
+      },
+      "bandwidth": 538.3243878471874,
+      "digests": [
+        "06318d201626caace777e5173cbf5a06d7409ca360bff3a26223c2c118930346",
+        "39c52a5fc16026b612ec3e03224945fffff1332a794c82da9dc44dda20e0775e",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "39c52a5fc16026b612ec3e03224945fffff1332a794c82da9dc44dda20e0775e",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "39c52a5fc16026b612ec3e03224945fffff1332a794c82da9dc44dda20e0775e",
+        "bf3c7853739b447bda12fdff38bd677a03d65d41700eb91e0ab96accfacecff9",
+        "2b01087cd7aacf0d2f89f111bfa7edc0ec68a54bc4486197783a13d575112419",
+        "7fee2c230b7992264dd009dcc7779cb7db6cb3cdd278a428dc46206076f7fafb",
+        "2b01087cd7aacf0d2f89f111bfa7edc0ec68a54bc4486197783a13d575112419",
+        "7fee2c230b7992264dd009dcc7779cb7db6cb3cdd278a428dc46206076f7fafb",
+        "8e2031684c787cc703ba39403c424ca992b4d9411cc3cea5e06f50191459b9f4",
+        "cddfb3a9aa99cab6f61cc0a81fb9e41e78ec306ad37a061c5eaa6493088784eb",
+        "8e2031684c787cc703ba39403c424ca992b4d9411cc3cea5e06f50191459b9f4",
+        "cddfb3a9aa99cab6f61cc0a81fb9e41e78ec306ad37a061c5eaa6493088784eb"
+      ]
+    }
+  }
+}

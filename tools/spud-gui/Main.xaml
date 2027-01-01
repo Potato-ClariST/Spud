@@ -1,0 +1,586 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Spud Console" Width="1270" Height="1000" MinWidth="1010" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}"
+        FontFamily="Microsoft JhengHei UI, Segoe UI" FontSize="13" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal" Language="zh-HK">
+  <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Muted" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Subtle}"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="16"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="{DynamicResource Soft}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="14,9"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="38"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="8"
+                    BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#66A48C"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#D99F41"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.72"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.46"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Button" x:Key="Primary" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/><Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Nav" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,3"/><Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Face" CornerRadius="7" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/><Setter Property="Background" Value="{DynamicResource Field}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="10,8"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="Expander">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource Panel}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Item" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="6">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Soft}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Active}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource Panel}"/>
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Focusable="False" Background="{TemplateBinding Background}"
+                  IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="8">
+                      <Path StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0"
+                          Stroke="{DynamicResource Subtle}" Data="M0 0 L4 4 8 0"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter x:Name="Selection" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}"
+                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center" Margin="12,0,32,0"/>
+              <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="0,0,29,0"
+                  AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"/>
+              <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom">
+                <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="290" Background="{DynamicResource Panel}"
+                    BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="8" Padding="4">
+                  <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="CornerRadius" Value="10"/><Setter Property="Background" Value="{DynamicResource Panel}"/>
+      <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="Padding" Value="18,16"/><Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+    <Style x:Key="Icon" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="17"/>
+      <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,1,14,0"/>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Background" Value="{DynamicResource Soft}"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Height" Value="6"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
+              <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+                <Border Background="{DynamicResource Outline}" Margin="3,0,0,0" CornerRadius="3"/>
+              </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Kicker" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+      <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Number" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Text" Value="—"/><Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+  </Window.Resources>
+  <Grid Background="{DynamicResource Paper}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="208"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="12,20">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="14,0,0,2">
+          <TextBlock Text="Spud   /   v0.1.0" FontWeight="SemiBold"/>
+          <TextBlock Text="Windows    ·    x64" Margin="0,4,0,0" Style="{StaticResource Muted}" FontSize="12"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="12,4,0,14">
+          <Canvas Width="39" Height="38">
+            <Path Fill="#F8BF66" Data="M 4,17 C 5,6 16,0 27,4 C 34,6 38,14 34,22 C 31,27 29,34 19,35 C 7,37 0,29 4,17 Z"/>
+            <Path Fill="#B67433" Data="M 8,25 Q 9,23 11,25 Q 12,28 9,28 Z M 24,9 Q 26,7 28,10 Q 27,13 24,11 Z"/>
+            <Path Stroke="#38291D" StrokeThickness="2.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 15,16 L 15,18 M 25,17 L 25,19 M 17,23 Q 20,26 23,23"/>
+          </Canvas>
+          <StackPanel Margin="9,0,0,0"><TextBlock Text="Spud" FontWeight="Bold" FontSize="21"/>
+            <TextBlock Text="CONSOLE" FontSize="10" Style="{StaticResource Kicker}"/></StackPanel>
+        </StackPanel>
+        <TextBlock Text="{DynamicResource UI.ServerGroup}" Style="{StaticResource Kicker}" Margin="14,22,0,6"/>
+        <Button x:Name="DashboardNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE80F;" Style="{StaticResource Icon}"/><TextBlock x:Name="DashboardLabel"/>
+        </StackPanel></Button>
+        <Button x:Name="StatsNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE9D9;" Style="{StaticResource Icon}"/><TextBlock x:Name="StatsLabel"/>
+        </StackPanel></Button>
+        <TextBlock Text="{DynamicResource UI.LibraryGroup}" Style="{StaticResource Kicker}" Margin="14,22,0,6"/>
+        <Button x:Name="HomeNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xF12B;" Style="{StaticResource Icon}"/><TextBlock x:Name="HomeLabel"/>
+        </StackPanel></Button>
+        <Button x:Name="DownloadsNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE896;" Style="{StaticResource Icon}"/><TextBlock x:Name="DownloadsLabel"/>
+        </StackPanel></Button>
+        <Button x:Name="ImportNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE8AB;" Style="{StaticResource Icon}"/><TextBlock x:Name="ImportLabel"/>
+        </StackPanel></Button>
+        <Button x:Name="JobsNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE9D5;" Style="{StaticResource Icon}"/><TextBlock x:Name="JobsLabel"/>
+        </StackPanel></Button>
+        <TextBlock Text="{DynamicResource UI.PreferencesGroup}" Style="{StaticResource Kicker}" Margin="14,22,0,6"/>
+        <Button x:Name="GeneralNav" Style="{StaticResource Nav}"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE713;" Style="{StaticResource Icon}"/><TextBlock x:Name="GeneralLabel"/>
+        </StackPanel></Button>
+        </StackPanel></ScrollViewer>
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Column="1" Margin="26,19,26,12">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,17">
+        <Button DockPanel.Dock="Right" x:Name="Browser" Content="{DynamicResource UI.Browser}" Margin="12,0,0,0"/>
+        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+          <Ellipse Width="8" Height="8" x:Name="Led" Margin="0,0,8,0"/><TextBlock x:Name="Service" FontWeight="SemiBold"/>
+          <TextBlock x:Name="Uptime" FontFamily="Consolas" Margin="10,2,0,0" Style="{StaticResource Muted}"/>
+        </StackPanel>
+        <TextBlock x:Name="Heading" FontSize="26" FontWeight="SemiBold"/>
+      </DockPanel>
+      <StackPanel DockPanel.Dock="Bottom">
+        <ProgressBar x:Name="Busy" Visibility="Collapsed" Height="3"/>
+        <DockPanel Margin="0,6,0,0">
+          <Button x:Name="Cancel" DockPanel.Dock="Right" Visibility="Collapsed"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="TuneStage" Visibility="Collapsed" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,4"/>
+            <TextBlock x:Name="Status" MaxHeight="44" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+      <Grid>
+        <ScrollViewer x:Name="DashboardPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="QuickModel" Content="{DynamicResource UI.ModelSettings}" Margin="0,0,8,0"/>
+                    <Button x:Name="QuickLoad" Content="{DynamicResource UI.StartServer}" Style="{StaticResource Primary}"/>
+                    <Button x:Name="Restart" Content="{DynamicResource UI.Restart}" Margin="0,0,8,0"/>
+                    <Button x:Name="Unload" Content="{DynamicResource UI.Stop}" Foreground="{DynamicResource Warning}" ToolTip="{DynamicResource UI.StopHint}"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="{DynamicResource UI.ServerLabel}" Style="{StaticResource Kicker}"/>
+                    <TextBlock x:Name="ModelTitle" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="19" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+                <TextBlock x:Name="Runtime" Margin="0,6,0,12" Style="{StaticResource Muted}"/>
+                <TextBlock x:Name="RequestStage" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="Collapsed"/>
+                <Border Background="{DynamicResource Field}" CornerRadius="6" Padding="12,6">
+                  <DockPanel><Button x:Name="CopyEndpoint" DockPanel.Dock="Right" Content="{DynamicResource UI.CopyEndpoint}" MinHeight="28" Padding="10,4"/>
+                    <TextBlock x:Name="Endpoint" FontFamily="Consolas" VerticalAlignment="Center" FontSize="14"/></DockPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+            <UniformGrid Columns="2" Margin="-6,0">
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <DockPanel><TextBlock Text="60 s" Style="{StaticResource Muted}" DockPanel.Dock="Right"/>
+                  <StackPanel Orientation="Horizontal"><Ellipse Fill="{DynamicResource Accent}" Width="9" Height="9" Margin="0,0,7,0"/>
+                    <TextBlock Text="{DynamicResource UI.Prefill}" FontWeight="SemiBold" FontSize="14"/>
+                  </StackPanel></DockPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock x:Name="Prefill" Style="{StaticResource Number}" FontSize="28"/>
+                  <TextBlock Text="tok/s" Style="{StaticResource Muted}" Margin="8,17,0,0"/></StackPanel>
+                <Border x:Name="PrefillChart" Height="60" Margin="0,8,0,0"/>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <DockPanel><TextBlock Text="60 s" Style="{StaticResource Muted}" DockPanel.Dock="Right"/>
+                  <StackPanel Orientation="Horizontal"><Ellipse Fill="{DynamicResource Blue}" Width="9" Height="9" Margin="0,0,7,0"/>
+                    <TextBlock Text="{DynamicResource UI.Decode}" FontWeight="SemiBold" FontSize="14"/>
+                  </StackPanel></DockPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock x:Name="Decode" Style="{StaticResource Number}" FontSize="28"/>
+                  <TextBlock Text="tok/s" Style="{StaticResource Muted}" Margin="8,17,0,0"/></StackPanel>
+                <Border x:Name="DecodeChart" Height="60" Margin="0,8,0,0"/>
+              </StackPanel></Border>
+            </UniformGrid>
+            <UniformGrid Columns="4" Margin="-6,0">
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.FirstToken}" Style="{StaticResource Muted}"/><TextBlock x:Name="TTFT" Style="{StaticResource Number}"/>
+                <TextBlock x:Name="TTFTDetail" Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="12"/>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.PromptCache}" Style="{StaticResource Muted}"/><TextBlock x:Name="Reuse" Style="{StaticResource Number}"/>
+                <TextBlock x:Name="ReuseDetail" Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="12"/>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.ContextUsed}" Style="{StaticResource Muted}"/><TextBlock x:Name="ContextUse" Style="{StaticResource Number}"/>
+                <TextBlock x:Name="ContextUseDetail" Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="12"/>
+              </StackPanel></Border>
+              <Border Style="{StaticResource Card}" Margin="6,0,6,12"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.MtpAccepted}" Style="{StaticResource Muted}"/><TextBlock x:Name="Mtp" Style="{StaticResource Number}"/>
+                <TextBlock x:Name="MtpDetail" Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="12"/>
+              </StackPanel></Border>
+            </UniformGrid>
+            <Border x:Name="PlacementCard" Style="{StaticResource Card}" Visibility="Collapsed" Padding="18,13">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock x:Name="WeightTotal" Style="{StaticResource Muted}" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                  <TextBlock Text="{DynamicResource UI.ModelPlacement}" Style="{StaticResource Label}" Margin="0"/>
+                </DockPanel>
+                <Grid x:Name="PlacementBar" Height="10" Margin="0,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Border Background="{DynamicResource Accent}"/>
+                  <Border Grid.Column="1" Background="{DynamicResource Blue}"/>
+                  <Border Grid.Column="2" Background="{DynamicResource Gold}"/>
+                </Grid>
+                <UniformGrid Columns="3">
+                  <StackPanel Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Fill="{DynamicResource Accent}" Width="9" Height="9" Margin="0,0,7,0"/>
+                      <TextBlock Text="VRAM" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="VramWeight" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="VramShare" Style="{StaticResource Muted}" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="VramExtra" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="VramDetail" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Fill="{DynamicResource Blue}" Width="9" Height="9" Margin="0,0,7,0"/>
+                      <TextBlock Text="RAM" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="RamWeight" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="RamShare" Style="{StaticResource Muted}" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="RamExtra" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="RamDetail" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Fill="{DynamicResource Gold}" Width="9" Height="9" Margin="0,0,7,0"/>
+                      <TextBlock Text="SSD" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="DiskWeight" Margin="10,0,0,0" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="DiskShare" Style="{StaticResource Muted}" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DiskExtra" Style="{StaticResource Muted}" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="DiskDetail" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </UniformGrid>
+              </StackPanel>
+            </Border>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Margin="0,0,6,0"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.Hardware}" Style="{StaticResource Label}"/>
+                <DockPanel Margin="0,0,0,10"><TextBlock Width="126" Text="CPU" Style="{StaticResource Muted}"/>
+                  <TextBlock DockPanel.Dock="Right" x:Name="Cpu" Margin="10,0,0,0" Text="—" FontFamily="Consolas"/>
+                  <ProgressBar x:Name="CpuBar"/></DockPanel>
+                <DockPanel Margin="0,0,0,10"><TextBlock Width="126" Text="GPU" Style="{StaticResource Muted}"/>
+                  <TextBlock DockPanel.Dock="Right" x:Name="GpuLoad" Margin="10,0,0,0" Text="—" FontFamily="Consolas"/>
+                  <ProgressBar x:Name="GpuLoadBar"/></DockPanel>
+                <DockPanel Margin="0,0,0,10"><TextBlock Width="126" Text="{DynamicResource UI.SystemRAM}" Style="{StaticResource Muted}"/>
+                  <TextBlock DockPanel.Dock="Right" x:Name="Ram" Margin="10,0,0,0" Text="—" FontFamily="Consolas"/>
+                  <ProgressBar x:Name="RamBar"/></DockPanel>
+                <DockPanel Margin="0,0,0,10"><TextBlock Width="126" Text="{DynamicResource UI.InferenceVram}" Style="{StaticResource Muted}"/>
+                  <TextBlock DockPanel.Dock="Right" x:Name="VramUse" Margin="10,0,0,0" Text="—" FontFamily="Consolas"/>
+                  <ProgressBar x:Name="VramUseBar"/></DockPanel>
+                <TextBlock x:Name="ProcessMemory" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                <TextBlock x:Name="Headroom" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+              </StackPanel></Border>
+              <Border Grid.Column="1" Style="{StaticResource Card}" Margin="6,0,0,0"><StackPanel>
+                <TextBlock Text="{DynamicResource UI.Session}" Style="{StaticResource Label}"/>
+                <UniformGrid Columns="3">
+                  <StackPanel><TextBlock Text="{DynamicResource UI.Active}" Style="{StaticResource Muted}"/><TextBlock x:Name="ActiveCount" Style="{StaticResource Number}"/></StackPanel>
+                  <StackPanel><TextBlock Text="{DynamicResource UI.Queued}" Style="{StaticResource Muted}"/><TextBlock x:Name="QueuedCount" Style="{StaticResource Number}"/></StackPanel>
+                  <StackPanel><TextBlock Text="{DynamicResource UI.Completed}" Style="{StaticResource Muted}"/><TextBlock x:Name="CompletedCount" Style="{StaticResource Number}"/></StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="Tokens" Style="{StaticResource Muted}" Margin="0,12"/>
+                <Button x:Name="SeeRequests" Content="{DynamicResource UI.Recent}"/>
+              </StackPanel></Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="StatsPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Card}"><StackPanel>
+              <TextBlock Text="{DynamicResource UI.Totals}" Style="{StaticResource Label}"/>
+              <TextBlock x:Name="Totals"/>
+              <TextBlock x:Name="Waiting" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
+            </StackPanel></Border>
+            <Border Style="{StaticResource Card}"><StackPanel>
+              <TextBlock Text="{DynamicResource UI.Requests}" Style="{StaticResource Label}"/>
+              <TextBlock Text="{DynamicResource UI.History}" Style="{StaticResource Muted}" Margin="0,0,0,12"/>
+              <StackPanel x:Name="History"/>
+            </StackPanel></Border>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="GeneralPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="{DynamicResource UI.Api}" Style="{StaticResource Label}"/>
+              <UniformGrid Columns="2" x:Name="NetworkFields">
+                <StackPanel Margin="0,0,10,12"><TextBlock Text="{DynamicResource UI.Bind}"/><TextBox x:Name="BindHost" Text="127.0.0.1"/></StackPanel>
+                <StackPanel Margin="0,0,0,12"><TextBlock Text="{DynamicResource UI.Id}"/><TextBox x:Name="ModelId" Text="spud"/></StackPanel>
+                <StackPanel Margin="0,0,10,12"><TextBlock Text="{DynamicResource UI.Size}"/><TextBox x:Name="QueueSize" Text="2"/></StackPanel>
+                <StackPanel Margin="0,0,0,12"><TextBlock Text="{DynamicResource UI.Limit}"/><TextBox x:Name="OutputCap"/></StackPanel>
+              </UniformGrid>
+              <DockPanel Margin="0,0,0,10"><PasswordBox x:Name="Secret" DockPanel.Dock="Right" Width="230" Padding="8" MaxLength="512"
+                Background="{DynamicResource Field}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Outline}"/>
+                <TextBlock Text="{DynamicResource UI.ApiKey}" VerticalAlignment="Center"/></DockPanel>
+              <DockPanel>
+                <TextBox x:Name="ApiPort" DockPanel.Dock="Right" Width="88" MaxLength="5" Text="14938" HorizontalContentAlignment="Center"/>
+                <TextBlock x:Name="ApiPortLabel" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+              <StackPanel x:Name="AccessScopes" Margin="0,12,0,0">
+                <CheckBox x:Name="LocalAccess" IsChecked="True"/>
+                <DockPanel Margin="0,8,0,0">
+                  <CheckBox x:Name="LanAccess" VerticalAlignment="Center" MinWidth="136"/>
+                  <ComboBox x:Name="LanAddress" AutomationProperties.Name="LAN IPv4"/>
+                </DockPanel>
+                <CheckBox x:Name="TailAccess" Margin="0,10,0,0"/>
+              </StackPanel>
+              <TextBlock x:Name="ApiAccess" Style="{StaticResource Muted}" FontSize="13" Margin="0,6,0,10"/>
+              <TextBox x:Name="ApiUrl" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="OpenAI Base URL"/>
+              <TextBox x:Name="LanUrl" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="LAN Base URL" Visibility="Collapsed" Margin="0,5,0,0"/>
+              <TextBox x:Name="TailUrl" IsReadOnly="True" FontFamily="Consolas" AutomationProperties.Name="Tailscale Base URL" Visibility="Collapsed" Margin="0,5,0,0"/>
+              <WrapPanel Margin="0,10,0,0">
+                <Button x:Name="Save" Content="{DynamicResource UI.Save}" Style="{StaticResource Primary}" Margin="0,0,8,0"/>
+                <Button x:Name="CopyApiUrl" Margin="0,0,8,0"/>
+                <Button x:Name="CopyApiKey" Visibility="Collapsed"/>
+                <TextBlock x:Name="ApiModel" Style="{StaticResource Muted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel>
+                <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="{DynamicResource UI.Language}" DockPanel.Dock="Right" Width="188">
+                  <ComboBoxItem Content="繁體中文（香港）"/><ComboBoxItem Content="English"/>
+                </ComboBox>
+                <TextBlock Text="{DynamicResource UI.Language}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              </DockPanel>
+              <Border Height="1" Background="{DynamicResource Line}" Margin="0,18"/>
+              <DockPanel>
+                <ComboBox x:Name="Theme" AutomationProperties.Name="{DynamicResource UI.Appearance}" DockPanel.Dock="Right" Width="188">
+                  <ComboBoxItem Content="{DynamicResource UI.Usesystemsetting}"/><ComboBoxItem Content="{DynamicResource UI.Light}"/><ComboBoxItem Content="{DynamicResource UI.Dark}"/>
+                </ComboBox>
+                <TextBlock Text="{DynamicResource UI.Appearance}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              </DockPanel>
+              <Border Height="1" Background="{DynamicResource Line}" Margin="0,18"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock x:Name="Locked" Text="{DynamicResource UI.Locked}" Foreground="{DynamicResource Accent}" Margin="0,0,0,12"/>
+            <StackPanel x:Name="ModelForm">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="{DynamicResource UI.Localmodel}" Style="{StaticResource Label}"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" x:Name="Browse" Content="{DynamicResource UI.Browse}" Margin="10,0,0,0"/>
+                  <TextBox x:Name="Model" AutomationProperties.Name="{DynamicResource UI.Modelpath}" ToolTip="{DynamicResource UI.Choosetypeordropaspudfile}"/>
+                </DockPanel>
+                <TextBlock x:Name="FileInfo" TextWrapping="Wrap" Style="{StaticResource Muted}" FontSize="13" Margin="0,10,0,0"/>
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,19"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{DynamicResource UI.Context}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                  <ComboBox x:Name="Context" Width="142" IsEditable="True" IsTextSearchEnabled="False" SelectedIndex="0"
+                      ToolTip="{DynamicResource UI.ContextHint}" AutomationProperties.Name="{DynamicResource UI.Contextlength}">
+                    <ComboBoxItem Content="{DynamicResource UI.Auto}"/>
+                    <ComboBoxItem Content="64K"/>
+                    <ComboBoxItem Content="96K"/>
+                    <ComboBoxItem Content="128K"/>
+                    <ComboBoxItem Content="256K"/>
+                    <ComboBoxItem Content="512K"/>
+                    <ComboBoxItem Content="1M"/>
+                  </ComboBox>
+                </StackPanel>
+                <CheckBox x:Name="StartupTune" IsChecked="True" Margin="0,14,0,0" Content="{DynamicResource UI.StartupTune}"/>
+                <TextBlock Text="{DynamicResource UI.StartupHint}" Margin="21,4,0,0" Style="{StaticResource Muted}"/>
+                <Expander Header="{DynamicResource UI.Companions}" Margin="0,16,0,0">
+                  <StackPanel>
+                    <DockPanel Margin="0,10,0,6"><TextBlock Text="{DynamicResource UI.Vision}" Width="145" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" x:Name="ProjectorBrowse" Content="{DynamicResource UI.Browse}"/><TextBox x:Name="Projector" Margin="0,0,8,0"/></DockPanel>
+                    <DockPanel><TextBlock Text="Nano MTP" Width="145" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" x:Name="DraftBrowse" Content="{DynamicResource UI.Browse}"/><TextBox x:Name="Draft" Margin="0,0,8,0"/></DockPanel>
+                  </StackPanel>
+                </Expander>
+                <Expander Header="{DynamicResource UI.Advancedsettings}" Margin="0,16,0,0">
+                  <StackPanel Margin="0,10,0,0">
+                    <UniformGrid Columns="3" Margin="0,0,0,14">
+                      <StackPanel Margin="0,0,10,0"><TextBlock Text="{DynamicResource UI.KV}"/><ComboBox x:Name="Cache" SelectedIndex="0">
+                        <ComboBoxItem Content="{DynamicResource UI.Auto}"/><ComboBoxItem Content="Q8 / Q8"/><ComboBoxItem Content="Q8 / Q4"/><ComboBoxItem Content="NVFP4 / NVFP4"/>
+                      </ComboBox></StackPanel>
+                      <StackPanel Margin="0,0,10,0"><TextBlock Text="{DynamicResource UI.Speculation}"/><ComboBox x:Name="Spec" SelectedIndex="0">
+                        <ComboBoxItem Content="{DynamicResource UI.Auto}"/><ComboBoxItem Content="{DynamicResource UI.Off}"/><ComboBoxItem Content="N-gram"/><ComboBoxItem Content="MTP 1"/><ComboBoxItem Content="MTP 2"/>
+                      </ComboBox></StackPanel>
+                      <StackPanel><TextBlock Text="{DynamicResource UI.Profile}"/><TextBox x:Name="Profile" Text="default" MaxLength="48"/></StackPanel>
+                    </UniformGrid>
+                    <UniformGrid Columns="4">
+                      <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource UI.CPUthreads}"/><TextBox x:Name="Threads" AutomationProperties.Name="{DynamicResource UI.CPUthreads}"/></StackPanel>
+                      <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource UI.GPUexperts}"/><TextBox x:Name="Experts" AutomationProperties.Name="{DynamicResource UI.GPUexperts}"/></StackPanel>
+                      <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource UI.Prefillrows}"/><TextBox x:Name="Tile" AutomationProperties.Name="{DynamicResource UI.Prefillrows}"/></StackPanel>
+                      <StackPanel><TextBlock Text="{DynamicResource UI.VRAMlimitMiB}"/><TextBox x:Name="Vram" AutomationProperties.Name="{DynamicResource UI.VRAMlimitMiB}"/></StackPanel>
+                    </UniformGrid>
+                    <DockPanel Margin="0,6,0,0">
+                      <Button x:Name="Defaults" DockPanel.Dock="Right" Content="{DynamicResource UI.Resettoauto}" Background="Transparent"/>
+                      <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.Leavefieldsblankforautomaticv}"/>
+                    </DockPanel>
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </Border>
+            <DockPanel Margin="0,0,0,16">
+              <Button DockPanel.Dock="Right" x:Name="Start" Style="{StaticResource Primary}" Content="{DynamicResource UI.LoadServer}" Padding="26,12"/>
+              <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.Spudchecksfilesandmemorybefor}" Margin="0,0,14,0"/>
+            </DockPanel>
+            <Border Style="{StaticResource Card}">
+              <Expander x:Name="ModelTools" Header="{DynamicResource UI.ModelTools}">
+                <StackPanel Margin="0,6,0,0">
+                  <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="Plan" MinWidth="164" Content="{DynamicResource UI.Checkmemory}" Margin="0,0,16,0"/>
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.PlanHint}"/>
+                  </DockPanel>
+                  <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="Verify" MinWidth="164" Content="{DynamicResource UI.Verify}" Margin="0,0,16,0"/>
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.VerifyHint}"/>
+                  </DockPanel>
+                  <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="InspectProfile" MinWidth="164" Content="{DynamicResource UI.ProfileInfo}" Margin="0,0,16,0"/>
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.InspectProfileHint}"/>
+                  </DockPanel>
+                  <DockPanel Margin="0,10,0,0">
+                    <Button x:Name="Tune" MinWidth="164" Content="{DynamicResource UI.Autotune}" Margin="0,0,16,0"/>
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{DynamicResource UI.TuneHint}"/>
+                  </DockPanel>
+                </StackPanel>
+              </Expander>
+            </Border>
+            <Border x:Name="MemoryResult" Visibility="Collapsed" Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock x:Name="PlanState" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                  <TextBlock Text="{DynamicResource UI.Memorybudget}" Style="{StaticResource Label}"/>
+                </DockPanel>
+                <UniformGrid Columns="2" Margin="0,6,0,0">
+                  <StackPanel Margin="0,0,18,0">
+                    <TextBlock Text="{DynamicResource UI.VRAM}" Style="{StaticResource Muted}" FontSize="13"/>
+                    <TextBlock x:Name="Gpu" Text="—" Margin="0,5,0,10" FontWeight="SemiBold" FontSize="21"/>
+                    <ProgressBar x:Name="GpuBar"/>
+                  </StackPanel>
+                  <StackPanel Margin="18,0,0,0">
+                    <TextBlock Text="{DynamicResource UI.SystemRAM}" Style="{StaticResource Muted}" FontSize="13"/>
+                    <TextBlock x:Name="Host" Text="—" Margin="0,5,0,10" FontWeight="SemiBold" FontSize="21"/>
+                    <ProgressBar x:Name="HostBar"/>
+                  </StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="Details" Style="{StaticResource Muted}" Margin="0,18,0,0" LineHeight="23"/>
+              </StackPanel>
+            </Border>
+            <TextBox x:Name="ProfileResult" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxHeight="200" Visibility="Collapsed" Margin="0,14,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="DownloadsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+        <ScrollViewer x:Name="JobsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="JobRows"/>
+        </ScrollViewer>
+        <ScrollViewer x:Name="ImportPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="{DynamicResource UI.Sourcefiles}" Style="{StaticResource Label}"/>
+                <TextBlock Style="{StaticResource Muted}" Text="{DynamicResource UI.SelectanymainGGUFshardSpudfin}" Margin="0,0,0,14"/>
+                <StackPanel x:Name="Sources"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock Text="{DynamicResource UI.Destination}" Style="{StaticResource Label}"/>
+                <StackPanel x:Name="Dest"/>
+                <TextBlock Style="{StaticResource Muted}" Text="{DynamicResource UI.CreatesspudandspudplefilesBot}" Margin="0,5,0,0"/>
+              </StackPanel>
+            </Border>
+            <DockPanel LastChildFill="False">
+              <Button x:Name="ConvertPack" DockPanel.Dock="Right" Content="{DynamicResource UI.Convertandverify}" Style="{StaticResource Primary}"/>
+              <Button x:Name="Inspect" DockPanel.Dock="Right" Content="{DynamicResource UI.Inspectfiles}" Margin="0,0,12,0"/>
+            </DockPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</Window>

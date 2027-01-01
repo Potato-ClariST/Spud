@@ -1,0 +1,144 @@
+use crate::{
+    Gemv, Layer, Observer, Pack,
+    attention::{Conv, Delta, Sparse, softmax},
+    dot, rms, sigmoid,
+};
+use anyhow::{Result, ensure};
+use spud_format::graph::{PleHash, TABLE, VOCAB};
+
+const H: usize = 2048;
+const EOT: u32 = 248044;
+
+#[derive(Clone)]
+enum Mixer {
+    Delta(Delta),
+    Sparse(Sparse),
+}
+
+/// The complete causal state belongs to one sequence. Cloning also snapshots
+/// PLE and unfinished index blocks. Never reuse a failed step.
+#[derive(Clone)]
+pub struct State {
+    mixers: Vec<Mixer>,
+    ple: Conv,
+    history: [u32; 2],
+    position: usize,
+}
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            mixers: (0..40)
+                .map(|i| {
+                    if i % 4 == 3 {
+                        Mixer::Sparse(Sparse::default())
+                    } else {
+                        Mixer::Delta(Delta::default())
+                    }
+                })
+                .collect(),
+            ple: Conv::default(),
+            history: [EOT; 2],
+            position: 0,
+        }
+    }
+}
+
+pub fn addresses(hash: &PleHash, ids: [u32; 3]) -> [u64; 16] {
+    let products: [_; 3] =
+        std::array::from_fn(|i| u64::from(ids[i]).wrapping_mul(hash.multipliers[i]));
+    std::array::from_fn(|i| {
+        let key = products[0] ^ products[1] ^ if i >= 8 { products[2] } else { 0 };
+        hash.offsets[i] + key % hash.sizes[i]
+    })
+}
+
+fn route(logits: &[f32]) -> Vec<(usize, f32)> {
+    let mut ids: Vec<_> = (0..logits.len()).collect();
+    ids.sort_by(|&a, &b| logits[b].total_cmp(&logits[a]));
+    ids.truncate(8);
+    let mut weights: Vec<_> = ids.iter().map(|&i| logits[i]).collect();
+    softmax(&mut weights);
+    ids.into_iter().zip(weights).collect()
+}
+
+fn ple_weight(score: f32) -> f32 {
+    if score == 0. {
+        return 0.5;
+    }
+    sigmoid(score.signum() * score.abs().max(1e-6).sqrt())
+}
+
+impl Layer<'_> {
+    fn read(&mut self, sub: &str, streams: &[f32]) -> Result<(Vec<f32>, Vec<f32>)> {
+        let mut normalized = streams.to_vec();
+        let gains = self.get(&format!("{sub}_norm.weight"))?;
+        for (v, g) in normalized
+            .as_chunks_mut::<H>()
+            .0
+            .iter_mut()
+            .zip(gains.as_chunks::<H>().0)
+        {
+            rms(v, g);
+        }
+        let down = if sub == "output_hc" {
+            "down"
+        } else {
+            "down_inject"
+        };
+        let mut code = self.mv(&format!("{sub}_{down}"), &normalized)?;
+        let mut inject = code.split_off(256);
+        for a in &mut inject {
+            *a *= 0.25;
+        }
+        self.trace("hc_inject", &inject)?;
+        for c in &mut code {
+            *c *= 0.25;
+            *c *= sigmoid(*c);
+        }
+        for a in &mut inject {
+            *a = 2. * sigmoid(*a);
+        }
+        let gates = self.mv(&format!("{sub}_up"), &code)?;
+        self.trace("hc_gate", &gates)?;
+        let mut input = vec![0.; H];
+        for (i, (v, g)) in normalized.into_iter().zip(gates).enumerate() {
+            input[i % H] += 0.25 * v * sigmoid(g);
+        }
+        self.trace("hc_mixed", &input)?;
+        Ok((input, inject))
+    }
+
+    fn expert(&mut self, id: Option<usize>, x: &[f32]) -> Result<Vec<f32>> {
+        let group = if id.is_some() { "exps" } else { "shexp" };
+        let mut project = |op: &str, input: &[f32]| {
+            self.pack.project(
+                self.backend,
+                &format!("{}ffn_{op}_{group}.weight", self.prefix),
+                id,
+                input,
+            )
+        };
+        let mut v = project("gate", x)?;
+        for (g, u) in v.iter_mut().zip(project("up", x)?) {
+            *g *= sigmoid(*g) * u;
+        }
+        project("down", &v)
+    }
+
+    fn moe(&mut self, x: &[f32]) -> Result<Vec<f32>> {
+        let scores = self.mv("ffn_gate_inp", x)?;
+        self.trace("ffn_moe_logits", &scores)?;
+        let routes = route(&scores);
+        if let Some(obs) = &mut self.observer {
+            let (ids, weights): (Vec<_>, Vec<_>) =
+                routes.iter().map(|&(i, w)| (i as u32, w)).unzip();
+            obs.indices(self.index, "ffn_moe_topk", &ids)?;
+            obs.values(self.index, "ffn_moe_weights_norm", &weights)?;
+        }
+        let mut y = self.expert(None, x)?;
+        let gate = sigmoid(dot(&self.get("ffn_gate_inp_shexp.weight")?, x));
+        self.trace("shared_expert_gate_sigmoid", &[gate])?;
+        for value in &mut y {
+            *value *= gate;
+        }
+        for (id, w) in routes {

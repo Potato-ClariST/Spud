@@ -1,0 +1,15 @@
+{
+  "images": {"iq":"target/agent-resident8/shared/v2/iq.hsaco","projection":"target/agent-unpack/shared/probe.co","half":"target/agent-scan/shared/v01/half.hsaco","attention":"target/lab-split-01/trial.hsaco","pair":"target/agent-quality/shared/v01/trial.hsaco"},
+  "reuse": true,
+  "rules": [
+    {"image":"iq","op":"Iq3Xxs","symbol":"iqd_stream_10","group":"iq","shapes":[[6656,19968],[19968,6656],[6656,4096],[3072,9216],[3072,1536],[3072,3072],[3072,4608],[1536,3072],[3072,4096]],"range":[128,8192],"tile":[64,512],"threads":256},
+    {"image":"iq","op":"Iq3S","symbol":"iqd_stream_12","group":"iq","shapes":[[4096,6656],[3072,9216],[3072,1536],[3072,3072],[3072,4608],[1536,3072],[3072,4096],[4096,3072]],"range":[128,8192],"tile":[64,512],"threads":256},
+    {"image":"projection","op":"Q8","symbol":"sp_proj_q8_short","group":"q8","shapes":[[2048,12288],[4096,2048],[3072,12288],[3072,4096],[4096,3072],[3072,768],[768,3072],[12288,3072],[2048,512],[512,2048]],"range":[128,256],"tile":[64,256],"threads":256},
+    {"image":"projection","op":"Q8","symbol":"sp_proj_q8_stream","group":"q8","shapes":[[2048,12288],[4096,2048],[3072,12288],[3072,4096],[4096,3072],[3072,768],[768,3072],[12288,3072],[2048,512],[512,2048]],"range":[257,8192],"tile":[64,512],"threads":256},
+    {"image":"half","op":"NormHalf","symbol":"p16x_norm_vector","group":"rms","shapes":[[6656,0]],"range":[128,1024],"tile":null,"threads":256},
+    {"image":"attention","op":"DenseKv","symbol":"gqa_shared_d128_tile","group":"attention","shapes":[[128,2]],"range":[128,1024],"tile":null,"threads":128},
+    {"image":"attention","op":"DenseKv","symbol":"gqa_shared_d256_stash","group":"attention","shapes":[[256,1]],"range":[128,8192],"tile":null,"threads":128},
+    {"image":"attention","op":"SplitKv","symbol":"gqa_split_k4v4","group":"split","shapes":[[256,1]],"range":[17,64],"tile":null,"threads":32},
+    {"image":"pair","op":"D4Pair","symbol":"si8p_short","group":"kvpair","shapes":[[2048,256]],"range":[9,128],"tile":[16,64],"threads":128}
+  ]
+}

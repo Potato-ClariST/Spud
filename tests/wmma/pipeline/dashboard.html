@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spud · Qwen4 逐題配對</title>
+<style>
+:root{--ink:#162e38;--quiet:#516777;--edge:#d6e0e2;--teal:#006d65;--blue:#2250a1;--red:#ac431e;--bg:#f5f7f7;font-family:"Segoe UI","Microsoft JhengHei UI",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1190px;padding:36px 24px}
+header,section,main{margin-bottom:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(1.4rem,4vw,2rem);font-weight:650;letter-spacing:.02em;margin:6px 0 0}
+h2{font-size:1.05rem;margin:0}
+.brand{font:650 13px/1.2 "Segoe UI",sans-serif;letter-spacing:.15em;color:var(--teal)}
+small,p,footer{font-size:14px;line-height:1.65;color:var(--quiet);margin:6px 0}
+strong{font-weight:650}
+a{color:var(--blue);text-underline-offset:3px}
+.controls{display:grid;grid-template-columns:1.7fr 1fr 1.25fr;gap:16px}
+label{font-size:13px;color:var(--quiet);font-weight:bold}
+select,button{font:inherit;color:inherit;cursor:pointer}
+select{background:#fff;border:1px solid #b8c9ce;border-radius:6px;padding:10px 8px;display:block;width:100%;color:var(--ink);font-size:15px;font-weight:500;margin-top:6px}
+:focus-visible{outline:3px solid #458bcf;outline-offset:2px}
+.panel{border:1px solid var(--edge);background:white;border-radius:12px;overflow:hidden;box-shadow:0 3px 6px rgba(20,40,50,.025)}
+.frame{padding:18px 20px 14px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:15px}
+th,td{text-align:right;padding:12px 14px;border-bottom:1px solid #e2eaeb}
+th{background:#f2f6f7;color:var(--quiet);font-size:13px;font-weight:600}
+td:first-child,th:first-child{text-align:left;padding-left:20px}
+tbody tr:last-child td{border-bottom:0}
+button{border:0;padding:3px 0;background:transparent;color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+tr.picked td{background:#edf7f5}tr.picked td:first-child{box-shadow:inset 4px 0 var(--teal)}
+tr:hover td{background:#f3f8fa}
+.bar{width:25%;min-width:160px;position:relative}
+.track{height:16px;position:relative;background:linear-gradient(90deg,transparent 49.6%,#9fb0b7 49.6%,#9fb0b7 50.4%,transparent 50.4%)}
+.track span{position:absolute;top:4px;height:8px;border-radius:2px}
+.mid{font-weight:650}.good{color:var(--teal)}.bad{color:var(--red)}
+.legend{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.tag{border:1px solid #bfd7d7;padding:6px 9px;border-radius:6px;background:#edf7f5;font-size:13px}
+.warning{color:#92400e}.num{min-width:84px}
+@media(max-width:760px){body{padding:18px 12px}.controls{grid-template-columns:1fr 1fr;gap:10px}.controls label:first-child{grid-column:1/-1}.frame{padding:14px}th,td{padding:10px 9px}td:first-child,th:first-child{padding-left:12px}table{font-size:14px}}
+</style>
+<header>
+<div><div class="brand">SPUD　/　GFX1201　·　P3</div><h1>Qwen4 逐題配對比較</h1><p>RX 9070 XT　·　Unsloth v3.5　·　Q8 PLE　·　MTP-2　·　固定配置</p></div>
+<span class="tag">獨立實驗　·　正式 Auto 維持原狀</span>
+</header>
+<section class="controls">
+<label>測試批次<select id="set"></select></label>
+<label>對照 A 與候選<select id="arm"></select></label>
+<label>指標<select id="metric"></select></label>
+</section>
+<main>
+<section class="panel">
+<div class="frame">
+<h2 id="heading"></h2>
+<p id="note"></p>
+<p class="legend"><strong class="good">右邊較快</strong><strong class="bad">左邊較慢</strong><span id="legend"></span></p>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>題目</th><th>輸入枚數</th><th>對照 A</th><th id="trial">候選</th><th>配對改善</th><th>改善幅度</th><th>ID 相同</th><th>本批判讀</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+<section class="panel">
+<div class="frame">
+<h2 id="detail" aria-live="polite"></h2>
+<p>揀上表嘅題目可以睇每對樣本。斜線左邊係 A，右邊係候選。PLE 等候已計入實際耗時。</p>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>區組</th><th>次序</th><th>對照 A</th><th>候選</th><th>配對改善</th><th>PLE 等候（ms）</th><th>交付枚數</th><th>接納率（%）</th><th>ID</th></tr></thead>
+<tbody id="samples"></tbody>
+</table></div>
+<div class="frame"><p id="range"></p></div>
+</section>
+</main>
+<footer>
+<p>兩邊數字各取中位，改善幅度先逐對計比例再取中位。吞吐量用候選除以 A 再減一，耗時用一減候選除以 A。原始 CSV 嘅耗時變化仍按候選減 A 記錄。P50、P95、P99 係每次請求相鄰有效 token 嘅交付間距。</p>
+<p>判讀要求完整配對、所有輸出 ID 一致、正反次序範圍相交、每對同方向。標記只描述呢批樣本，唔代表品質批准。每組 A 由各組件共用，唔可將多個對比重複加總。</p>
+<p><a id="raw">逐次記錄</a>　<a id="summary">配對統計</a>　<a href="quality.csv">固定 token</a>　<a href="profile.csv">獨立 GPU 計時</a>　<a href="../../rdna4-pipeline-zh-HK.md">報告</a></p>
+</footer>
+<script>
+"use strict";
+const data=/*DATA*/{};
+const el=id=>document.getElementById(id);
+const sets={check:"IQ3_S · 合併版獨立覆核",sensitivity:"IQ3_S · 原定第 3 至 6 組",all:"IQ3_S · 原定六組（含 PLE 漂移）",q4:"Q4_K_XL · 四組覆核"};
+const notes={all:"首組 A 嘅 Rust 等候 PLE 約 37.5 秒。全部樣本保留，唔用呢批單獨判定改善。",sensitivity:"保留原定第 3 至 6 組，正反次序各兩對。資料同原表重疊。",check:"新增四對，逐次重載，設定同輸入固定。判定合併版時亦要對照原定第 3 至 6 組。",q4:"獨立配置。呢兩個投影本身係 Q8_0，無套用 Q5_K 特化。"};
+const names={F:"F · 合併版",Q:"Q · Q5_K 投影",G:"G · GQA",S:"S · GDN 同卷積",H:"H · HC 上下投影"};
+const metrics={prefill_tps:"Prefill · tok/s",decode_tps:"Decode · tok/s",ttft_s:"TTFT · 秒",wall_s:"整題耗時 · 秒",p50_ms:"P50 · ms",p95_ms:"P95 · ms",p99_ms:"P99 · ms",verify_s:"驗證 · 秒",draft_s:"草稿 · 秒"};
+const tasks={story:"寫作",math:"數學",code:"編程","2k":"2K","8k":"8K",rust:"Rust 70K",holdout:"獨立長文"};
+const fmt=(v,d=2)=>Number.isFinite(v)?v.toLocaleString("zh-HK",{minimumFractionDigits:d,maximumFractionDigits:d}):"N/A";
+const pct=v=>Number.isFinite(v)?(v>0?"+":"")+fmt(v)+"%":"N/A";
+function median(a){if(!a.length||a.some(v=>!Number.isFinite(v)))return null;const t=a.slice().sort((x,y)=>x-y),n=t.length;return (t[n>>1]+t[(n-1)>>1])/2}
+const fill=(id,options)=>{el(id).replaceChildren(...Object.entries(options).map(([v,t])=>new Option(t,v)))};
+let selected="rust";
+function render(){
+ const group=el("set").value,arm=el("arm").value,metric=el("metric").value;
+ const throughput=metric.endsWith("tps"),digits=throughput?1:metric.endsWith("_s")?4:3;
+ const rows=data[group].filter(r=>r.arm===arm);
+ const changes=r=>{const [a,b]=r[metric];return r.valid&&a>0&&Number.isFinite(b)?100*(b/a-1)*(throughput?1:-1):null};
+ const summary=Object.keys(tasks).map(task=>{
+   const points=rows.filter(r=>r.task===task).sort((a,b)=>a.block-b.block);
+   const ds=points.map(changes),s=points.filter(r=>r.same).length;
+   const x=points.filter(r=>r.order[0]==="A").map(changes),y=points.filter(r=>r.order[0]!=="A").map(changes);
+   const ok=group!=="all"&&s===points.length&&ds.every(Number.isFinite)&&x.length===y.length&&x.length>=2&&Math.max(Math.min(...x),Math.min(...y))<=Math.min(Math.max(...x),Math.max(...y));
+   const label=!ok?"未能分辨":Math.min(...ds)>0?"較快":Math.max(...ds)<0?"較慢":"未能分辨";
+   return {task,points,ds,s,label,a:median(points.map(r=>r[metric][0])),b:median(points.map(r=>r[metric][1])),gain:median(ds)};
+ });
+ const max=Math.max(1,...summary.map(v=>Math.abs(v.gain||0)));
+ el("heading").textContent=names[arm]+"　/　"+metrics[metric];
+ el("note").textContent=notes[group];el("note").className=group==="all"?"warning":"";
+ el("legend").textContent="條形中線係零，兩端各 "+fmt(max)+"%。";
+ el("trial").textContent="候選 "+arm;
+ el("rows").replaceChildren();
+ for(const t of summary){
+   const row=document.createElement("tr"),g=t.gain,positive=g>=0;
+   if(t.task===selected)row.className="picked";
+   const width=50*Math.abs(g||0)/max,color=positive?"var(--teal)":"var(--red)";
+   row.innerHTML='<td><button type="button">'+tasks[t.task]+'</button></td><td>'+fmt(t.points[0].prompt,0)+'</td><td class="num">'+fmt(t.a,digits)+'</td><td class="num">'+fmt(t.b,digits)+'</td><td class="mid '+(positive?"good":"bad")+'">'+pct(g)+'</td><td class="bar"><div class="track"><span style="background:'+color+';width:'+width+'%;left:'+(positive?50:50-width)+'%"></span></div></td><td>'+t.s+'/'+t.points.length+'</td><td>'+t.label+'</td>';
+   row.querySelector("button").onclick=()=>{selected=t.task;render();el("rows").querySelector(".picked button").focus({preventScroll:true})};
+   el("rows").append(row);
+ }
+ const cur=summary.find(t=>t.task===selected);
+ el("detail").textContent=tasks[selected]+"　/　"+metrics[metric];
+ const pair=(v,d,m=1)=>v.map(x=>fmt(x==null?null:x*m,d)).join(" / ");
+ el("samples").innerHTML=cur.points.map(r=>'<tr><td>'+r.block+'</td><td>'+r.order+'</td><td>'+fmt(r[metric][0],digits)+'</td><td>'+fmt(r[metric][1],digits)+'</td><td>'+pct(changes(r))+'</td><td>'+pair(r.prefill_ple_wait_s,2,1000)+'</td><td>'+pair(r.delivered,0)+'</td><td>'+pair(r.acceptance,1,100)+'</td><td>'+(!r.valid?"無效":r.same?"相同":"不同")+'</td></tr>').join("");
+ el("range").textContent=cur.ds.every(Number.isFinite)?"逐對改善介乎 "+pct(Math.min(...cur.ds))+" 至 "+pct(Math.max(...cur.ds))+"。":"有缺失指標，請參閱 CSV。";
+ el("raw").href=(group==="sensitivity"?"all":group)+"-runs.csv";
+ el("summary").href=group+"-summary.csv";
+}
+function change(){
+ const active=el("arm").value;
+ const keys=new Set(data[el("set").value].map(r=>r.arm));
+ fill("arm",Object.fromEntries(Object.entries(names).filter(([k])=>keys.has(k))));
+ if(keys.has(active))el("arm").value=active;
+ render();
+}
+fill("set",Object.fromEntries(Object.entries(sets).filter(([k])=>data[k])));
+fill("metric",metrics);el("set").onchange=change;el("metric").onchange=render;el("arm").onchange=render;change();
+</script>
+</html>

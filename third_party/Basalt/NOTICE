@@ -1,0 +1,8 @@
+Spud attribution for Basalt
+Copyright (c) 2026 Jesús Gulfo
+
+Spud adapts the Qwen4 chat encoder as vendored in Basalt. The optional
+DFlash2 evaluation code also uses the Basalt graph as a reference.
+See the MIT license in this directory and the Qwen attribution in
+third_party/Qwen/NOTICE.
+https://github.com/jesdga95/basalt/tree/2f0ccd71e7a369245b090948f326a45e0c1043fa

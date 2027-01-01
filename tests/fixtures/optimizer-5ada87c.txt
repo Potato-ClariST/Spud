@@ -1,0 +1,173 @@
+#Requires -Version 5.1
+
+<#
+.SYNOPSIS
+    Benchmark safe Spud settings and save per-user defaults for this PC.
+.DESCRIPTION
+    Run with your usual applications open and the GPU free of other inference
+    jobs. Spud plans for the requested context and measures a short workload.
+    Use the same environment name with spud serve --environment. Each name
+    gets its own profile. Fixed settings are passed through and never tuned.
+.EXAMPLE
+    .\scripts\Optimize-Spud.ps1 -Model .\model.spud -SpudPath .\spud.exe
+.EXAMPLE
+    .\scripts\Optimize-Spud.ps1 -Model .\model.spud -Environment work -Threads 6 -Preview
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Model,
+    [string]$SpudPath = 'spud.exe',
+    [ValidatePattern('^[a-zA-Z0-9_-]{1,48}$')][string]$Environment = 'default',
+    [ValidateSet(3, 5, 7)][int]$Runs = 3,
+    [ValidateRange(1, 2147483647)][int]$Context,
+    [ValidateSet('q8', 'q4')][string]$KvK,
+    [ValidateSet('q8', 'q4')][string]$KvV,
+    [ValidateRange(1, 2147483647)][int]$Threads,
+    [ValidateRange(1, 2147483647)][int]$PrefillChunk,
+    [ValidateRange(0, 10240)][int]$GpuExperts,
+    [ValidateRange(1, 2147483647)][int]$PleQueueDepth,
+    [switch]$Preview
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Read-SpudResponse($Lines, $ExitCode) {
+    if ($ExitCode -ne 0) { throw "Spud failed with exit code $ExitCode. No profile saved." }
+    $response = ($Lines -join "`n") | ConvertFrom-Json
+    if ($response.schema -ne 1 -or $response.profile_key -isnot [string] -or
+        $response.profile_key -cnotmatch '\A[0-9a-f]{64}\z') {
+        throw 'Unsupported Spud tuning response or invalid profile key.'
+    }
+    return $response
+}
+
+function Get-SpudMedian($Samples, $Field) {
+    $values = foreach ($sample in $Samples) {
+        $n = $sample.$Field
+        # Windows PowerShell 5.1 parses fractional JSON numbers as decimal.
+        if (($n -isnot [double] -and $n -isnot [decimal] -and $n -isnot [long] -and $n -isnot [int]) -or
+            [double]::IsNaN($n) -or [double]::IsInfinity($n) -or $n -le 0) {
+            throw "Invalid $Field measurement. No profile saved."
+        }
+        [double]$n
+    }
+    return ($values | Sort-Object)[($Runs - 1) / 2]
+}
+
+$modelFile = Get-Item -LiteralPath $Model
+if ($modelFile -isnot [System.IO.FileInfo]) { throw 'Expected a converted Spud model file.' }
+$command = Get-Command -Name $SpudPath -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $command) { throw "Cannot find $SpudPath. Use -SpudPath with a Spud build supporting the tuning suite." }
+$spud = $command.Source
+$common = @('--model', $modelFile.FullName, '--environment', $Environment, '--json')
+$flags = @{
+    Context = 'ctx'; KvK = 'kv-k'; KvV = 'kv-v'; Threads = 'threads'
+    PrefillChunk = 'prefill-chunk'; GpuExperts = 'gpu-experts'; PleQueueDepth = 'ple-queue-depth'
+}
+foreach ($name in $flags.Keys) {
+    if ($PSBoundParameters.ContainsKey($name)) {
+        $common += @("--$($flags[$name])", [string]$PSBoundParameters[$name])
+    }
+}
+
+$lines = & $spud plan --tune @common
+$plan = Read-SpudResponse $lines $LASTEXITCODE
+# The first value for each unlocked knob is its current safe setting.
+# Change one knob per trial so the quick sweep stays bounded on every GPU.
+$base = @{}
+$choices = [ordered]@{}
+foreach ($property in $plan.tuning.PSObject.Properties) {
+    $key = $property.Name
+    if ($key -cnotin @('threads', 'prefill_chunk', 'gpu_experts', 'ple_queue_depth')) {
+        throw "Unknown tuning setting: $key"
+    }
+    if ($common -contains ('--' + $key.Replace('_', '-'))) { continue }
+    $values = @($property.Value)
+    if ($values.Count -lt 1 -or $values.Count -gt 3) { throw "Invalid choices for $key." }
+    foreach ($value in $values) {
+        if (($value -isnot [long] -and $value -isnot [int]) -or $value -lt 0 -or
+            ($value -eq 0 -and $key -ne 'gpu_experts') -or $value -gt [int]::MaxValue -or
+            ($key -eq 'gpu_experts' -and $value -gt 10240)) {
+            throw "Invalid value for $key."
+        }
+    }
+    $base[$key] = $values[0]
+    $choices[$key] = $values
+}
+$cases = @($base)
+foreach ($key in $choices.Keys) {
+    foreach ($alternative in ($choices[$key] | Select-Object -Skip 1)) {
+        $trial = $base.Clone()
+        $trial[$key] = $alternative
+        $cases += $trial
+    }
+}
+if ($cases.Count -eq 1) {
+    Write-Host 'No unlocked alternatives to test. Existing defaults are unchanged.'
+    return
+}
+
+# Use one engine process so model loading is outside the timed runs.
+$request = @{ schema = 1; profile_key = $plan.profile_key; cases = $cases; runs = $Runs }
+Write-Host "Testing $($cases.Count) settings combinations with $Runs runs each ($Environment)."
+$lines = ($request | ConvertTo-Json -Depth 5 -Compress) |
+    & $spud bench --suite tune --cases-stdin --no-profile @common
+$report = Read-SpudResponse $lines $LASTEXITCODE
+if ($report.profile_key -cne $plan.profile_key -or $report.results.Count -ne $cases.Count) {
+    throw 'Environment changed or the benchmark was incomplete. No profile saved.'
+}
+
+$scores = foreach ($i in 0..($cases.Count - 1)) {
+    $result = $report.results[$i]
+    if ($result.id -ne $i -or $result.ok -isnot [bool]) { throw 'Invalid benchmark result.' }
+    if (-not $result.ok) {
+        Write-Warning "Skipping trial $i. $($result.reason)"
+        continue
+    }
+    if ($result.samples.Count -ne $Runs) { throw "Incomplete measurements for trial $i." }
+    [pscustomobject]@{
+        id = $i
+        decode_tps = Get-SpudMedian $result.samples 'decode_tps'
+        p95_ms = Get-SpudMedian $result.samples 'p95_ms'
+    }
+}
+if (-not $scores) { throw 'No safe settings passed. Existing defaults are unchanged.' }
+$ranked = @($scores | Sort-Object @{Expression='decode_tps'; Descending=$true}, p95_ms, id)
+$winner = $ranked[0]
+$baseline = $scores | Where-Object id -eq 0
+if ($baseline -and $winner.decode_tps -lt $baseline.decode_tps * 1.02) {
+    $winner = $baseline
+}
+$tunedProfile = [ordered]@{
+    schema = 1
+    profile_key = $plan.profile_key
+    environment = $Environment
+    measured_utc = [DateTime]::UtcNow.ToString('o')
+    settings = $cases[$winner.id]
+    median_decode_tps = $winner.decode_tps
+    median_p95_ms = $winner.p95_ms
+    runs = $Runs
+}
+$ranked | Format-Table -AutoSize | Out-Host
+Write-Host "Selected trial $($winner.id) with settings $($tunedProfile.settings | ConvertTo-Json -Compress)"
+if (-not $Preview) {
+    $directory = Join-Path $env:LOCALAPPDATA 'Spud\profiles\v1'
+    $path = Join-Path $directory ($plan.profile_key + '.json')
+    [void][System.IO.Directory]::CreateDirectory($directory)
+    $temp = Join-Path $directory ([System.IO.Path]::GetRandomFileName())
+    try {
+        [System.IO.File]::WriteAllText($temp, ($tunedProfile | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
+        if ([System.IO.File]::Exists($path)) {
+            [System.IO.File]::Replace($temp, $path, "$path.bak")
+        } else {
+            [System.IO.File]::Move($temp, $path)
+        }
+    } finally {
+        if ([System.IO.File]::Exists($temp)) { Remove-Item -LiteralPath $temp }
+    }
+    Write-Host "Saved local defaults to $path"
+} else {
+    Write-Host 'Preview only. No profile saved.'
+}
+[pscustomobject]$tunedProfile

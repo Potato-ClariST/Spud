@@ -1,0 +1,20 @@
+{
+  "arms": {
+    "A": "base",
+    "Q": "q5",
+    "G": "gqa",
+    "S": "scan,conv",
+    "H": "hc,down",
+    "F": "q5,gqa,scan,conv,hc,down"
+  },
+  "sequence": [
+    "AFQGSH",
+    "HSGQFA",
+    "SHAFQG",
+    "GQFAHS",
+    "QGSHAF",
+    "FAHSGQ"
+  ],
+  "int8": {},
+  "round_id": 18
+}

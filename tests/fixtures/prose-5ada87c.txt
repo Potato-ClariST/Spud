@@ -1,0 +1,27 @@
+# First decoder results · 2026-12-13
+
+This page records the streaming milestone at `4834b1b`. See [resident inference](resident.md) for current text input, Q8/Q8 state, memory margins, qualification and timings. The historical plan below predates the observed Windows budget change.
+
+The [reproduction commands](../README.md#plan-memory-and-check-decoding) exercise a short greedy decoder and a separate capacity planner. The [reference PC](hardware-feasibility.md) ran the checks on native Windows with the RX 9070 XT, gfx1201 wave32 and ROCm 10.2.0. Run device tests outside restricted shells. The local sandbox could enumerate the card but failed during HIP module loading and live memory queries.
+
+## Checkpoint and comparison
+
+The decoder shard and explicit Q8_0 PLE matched the two [input hashes](hardware-feasibility.md#input-and-tool-fingerprints). Conversion included embedded MTP and omitted vision. The main pack measured 20,514,128,672 bytes, its sidecar 21,845,823,488 bytes and the graph digest was `4ae6efe2f89e3b5d3ce2fd7d9525cbafbf112c2435bd183760d1c8b6242f2338`. Conversion and the first regression decode verified all tensor digests and the physical sidecar. [Independent source sampling](../tests/check_pack.py) covered all 912 tensors across eight encodings. Omit `--mmproj` for this pair.
+
+[check_decoder.py](../tests/check_decoder.py) ran the following cases, with explicit token IDs and exact expected continuations. Each comparison covers every element of the concatenated four residual streams after the layer's MoE update. The last prompt token and subsequent decode steps also compare the full vocabulary logits and require identical greedy IDs. The final generated token is returned without an extra forward pass.
+
+| Prompt | Generated IDs | Continuation | Layer comparisons | Max layer relative L2 | Max logit relative L2 |
+| --- | --- | --- | ---: | ---: | ---: |
+| `1+1=` | 17 | `2` | 160 | 5.392e-7 | 4.973e-7 |
+| `The capital of France is` | 11751, 13 | ` Paris.` | 240 | 5.654e-7 | 5.176e-7 |
+| `The capital of France is Paris. The capital of Germany is` | 19241 | ` Berlin` | 480 | 6.848e-7 | 4.384e-7 |
+
+The comparison uses `||candidate - reference||₂ / max(||reference||₂, 1e-15)`. The current regression threshold is 1e-3 at every comparison. On the reference PC, 880 layer outputs and four logit vectors passed. The separate synthetic GPU test checks eight packed matrix formats, partial tiles, incomplete workgroups and invalid input lengths. Its relative L2 threshold is 1e-5.
+
+**S2a rerun · 2026-12-13.** With the PLE correction in `e0194ac`, the full streaming suite verified both payloads, rejected the deliberately undersized simulated budget and reproduced all three rows above to the precision shown. Maximum layer relative L2 was 6.848e-7 and maximum logit relative L2 was 5.176e-7. The HIP executable SHA-256 was `a65e0c14b4c2322f4841dc576617dcea477a0198f85aecac4a9551aeac4cf7d2`. The [resident rerun](resident.md#s2a-rerun) used the same executable.
+
+### What the checks cover
+
+- `--backend reference` uses the [independent Rust reader and scalar math](../crates/spud-reference/src/lib.rs). It decodes each row to FP32 and accumulates dot products in FP64. [Numerical fixtures](pack-v1.md#numerical-coverage) cover every v1 block format.
+- `--backend hip` uses an [original HIP kernel](../crates/spud/gemv.hip) for matrix-vector products. One wave reads the packed byte planes directly, accumulates in FP32 and reduces partial sums across its lanes. The kernel accepts F32, F16, BF16, Q8_0, Q4_K, Q5_K, Q6_K and IQ4_XS. Other matrix encodings fail explicitly. The real pack uses F16 for the PLE convolution, which runs in Rust.
+- `--backend compare` advances two separate causal states from the same IDs. Only the matrix computations have independent implementations. Both paths share the Rust graph, embedding and PLE lookups, normalization, recurrence, attention and routing. Agreement checks the effect of HIP projections through the graph. A shared error in those other operations can survive this test.

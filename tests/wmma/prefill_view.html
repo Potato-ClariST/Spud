@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Spud · INT8 專家投影實測</title>
+<style>
+:root{--bg:#f4f6f6;--paper:white;--ink:#152831;--muted:#4d636b;--border:#d6e0e1;--green:#006b57;--red:#b44117;--sky:#d7eeed;--slate:#385565}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:0 24px 46px}header{padding:32px 0 22px}
+.overline{font-size:12px;letter-spacing:.13em;font-weight:700;color:var(--green)}
+h1{font-size:clamp(25px,4vw,38px);line-height:1.35;margin:8px 0 4px;letter-spacing:-.04em}
+h2{font-size:20px;margin:0}p{margin:6px 0 12px;color:var(--muted)}nav,.tools,.head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav{gap:20px;border-bottom:1px solid var(--border);margin-bottom:18px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:transparent}
+button{border:0;padding:9px 0;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{font-weight:700;border-color:var(--green);color:var(--green)}
+button:hover{color:var(--green)}select{background:var(--paper);padding:6px 12px;border:1px solid #acbdc3;border-radius:6px;max-width:100%}
+label{display:flex;align-items:center;gap:9px;color:var(--muted)}.tools{justify-content:space-between;gap:14px;margin:14px 0}
+section{border:1px solid var(--border);border-radius:12px;background:var(--paper);margin:14px 0;padding:20px}
+.head{justify-content:space-between}.hint,.tag{font-size:13px;color:var(--muted)}
+.tag{background:var(--sky);color:var(--green);padding:3px 9px;border-radius:4px;font-weight:600}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+td,th{text-align:right;border-bottom:1px solid #e0e8e8;padding:9px 10px}
+td:first-child,th:first-child{text-align:left;padding-left:4px}th{color:var(--muted);font-size:13px;font-weight:600}
+td:last-child,th:last-child{padding-right:4px}tr:last-child td{border:0}
+td button{border:0;padding:0;color:#145d73;text-decoration:underline;text-underline-offset:4px}
+tr.sel{background:#edf6f6}tr.sel td:first-child{padding-left:8px}
+.chart{width:30%;min-width:210px}.r{position:relative;height:22px;background:linear-gradient(to right,transparent 49.8%,#abbec2 49.9%,#abbec2 50.1%,transparent 50.2%)}
+.r span{position:absolute;height:3px;top:10px;border-radius:3px;background:currentColor;min-width:1px}
+.r i{position:absolute;height:11px;width:11px;top:6px;background:currentColor;border:1px solid #fff;border-radius:50%;transform:translateX(-50%)}
+.plus{color:var(--green)}.minus{color:var(--red)}.unsure{color:var(--slate)}
+.legend{margin-top:12px;color:var(--muted);font-size:13px}
+.barrange{display:flex;justify-content:space-between;font-weight:400;gap:20px}
+footer{color:var(--muted);margin:20px 0}strong{font-weight:650}
+#sub{font-size:15px}.small{font-size:13px}.flag{font-size:13px;color:#85350e;background:#fff1e4;padding:7px 12px;border-radius:6px}
+@media(max-width:700px){main{padding:0 10px 20px}section{padding:12px}header{padding:22px 3px 8px}button,select{font-size:14px}label{font-size:13px}td,th{padding:9px 7px}nav{gap:14px}h2{font-size:17px}}
+@media print{body,section{background:white}main{padding:0}section{break-inside:avoid}.scroll{overflow:visible}td,th{font-size:10px}.chart{min-width:115px}nav{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="overline">SPUD &nbsp; / &nbsp; GFX1201 &nbsp; / &nbsp; RX 9070 XT</div>
+<h1>INT8 專家投影，快幾多？</h1>
+<p id="sub">Qwen4‑35B‑A3B · Q8 PLE · MTP‑2 · 零快取</p>
+</header>
+<nav aria-label="量度範圍">
+<button data-tab="direct">直接讀 Q8</button>
+<button data-tab="repair">FP16 修正對照</button><button data-tab="app">INT8 分層</button><button data-tab="gpu">矩陣運算</button><button data-tab="quality">路由同精度</button>
+</nav>
+<div id="status"></div><div id="view"></div>
+<footer class="small">只限開發測試。原生 Auto 因顯存餘量改變專家數量，已同呢批固定配置分開。新方案未通過正式品質驗收，預設同用戶配置冇改動。所有數據內嵌，開啟時毋須連線。</footer>
+</main>
+<script>
+const d=/*DATA*/null;
+const variants={full:'全部 IQ3 層',iq3s:'只用 IQ3_S',tail:'最後八層',last:'只用最後一層',base2:'FP16 重播',half:'修正 FP16',compact:'入圍 INT8 排程'};
+const tasks={story:'寫作',math:'數學',code:'編程','2k':'2K','8k':'8K',rust:'Rust',holdout:'獨立長文'};
+const metrics={prefill_tps:['Prefill','tok/s',1],decode_tps:['Decode','tok/s',1],ttft_s:['首枚延遲','秒',-1],wall_s:['總時間','秒',-1],
+p50_ms:['P50','ms',-1],p95_ms:['P95','ms',-1],p99_ms:['P99','ms',-1],acceptance:['MTP 接納率','%',1],delivered_per_round:['每輪交付','枚',1],
+draft_s:['草稿用時','秒',-1],verify_s:['驗證用時','秒',-1],peak_dxgi:['顯存峰值','GiB',-1],peak_working_set:['RAM 工作集峰值','GiB',-1],
+resident_pair_fraction_est:['駐留配對佔比估算','%',1],prefill_weight_bytes:['上載權重記帳','GiB',-1]};
+let v='full',m='prefill_tps',task='rust',tab='direct',mode='iq_lut';
+const el=id=>document.getElementById(id);
+const n=(x,b=2)=>x==null||!Number.isFinite(x)?'N/A':x.toLocaleString('zh-HK',{minimumFractionDigits:b,maximumFractionDigits:b});
+const pct=(x,b=2)=>x==null?'N/A':n(100*x,b)+'%';
+const sign=x=>x==null?'N/A':(x>0?'+':'')+n(x)+'%';
+const med=a=>{if(!a.length)return null;let s=[...a].sort((x,y)=>x-y),i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2};
+const fmt=x=>x==null?'N/A':metrics[m][1]=='GiB'?n(x/1073741824):metrics[m][1]=='%'?pct(x):n(x,metrics[m][1]=='秒'?3:2);
+function options(id,label,values,key){return '<label>'+label+'<select id="'+id+'">'+Object.entries(values).map(([k,s])=>'<option value="'+k+'" '+(key==k?'selected':'')+'>'+(Array.isArray(s)?s[0]:s)+'</option>').join('')+'</select></label>'}
+function table(headers,rows){return '<div class="scroll"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'}
+const tr=(row,sel=false)=>'<tr class="'+(sel?'sel':'')+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+function range(lo,hi,dot,cap,tone){let at=x=>50+50*x/cap;return '<div class="r '+tone+'"><span style="left:'+at(lo)+'%;width:'+(at(hi)-at(lo))+'%"></span><i style="left:'+at(dot)+'%"></i></div>'}
+const axis=(cap)=>'<div class="barrange"><span>−'+cap+'%</span><span>0</span><span>+'+cap+'%</span></div>';
+function pairs(k){
+    const out=[];
+    for(const p of d.pairs.filter(p=>p.valid&&p.v==v&&p.task==k)){
+        const get=t=>d.runs.find(r=>r.v==t&&r.task==k&&r.b==p.b);
+        const a=get('fp'),b=get(v);
+        if(!a||!b||a[m]==null||b[m]==null)continue;
+        out.push({...p,a,c:b,dx:a[m]===0?null:100*(b[m]/a[m]-1)});
+    }
+    return out;
+}
+function main(){
+ const rows=Object.entries(tasks).map(([k,t])=>{
+    let s=pairs(k),z=s.map(p=>p.dx).filter(x=>x!=null);
+    return {k,t,s,z,lo:Math.min(...z),hi:Math.max(...z),dot:med(z)};
+ });
+ const cap=Math.max(2,...rows.flatMap(r=>r.z.map(x=>Math.ceil(Math.abs(x)))));
+ const tableRows=rows.map(({k,t,s,z,lo,hi,dot})=>{
+    const audit=d.audit.find(x=>x.v===v&&x.task===k&&x.m===m);
+    let good=audit?.ok&&audit.overlap&&z.length>=3&&new Set(s.map(p=>p.order)).size==2&&(lo>0||hi<0);
+    let tone=good?(dot*metrics[m][2]>0?'plus':'minus'):'unsure';
+    const title='<button data-task="'+k+'">'+t+'</button>';
+    return tr([title,n(s[0]?.a.prompt,0),fmt(med(s.map(p=>p.a[m]))),fmt(med(s.map(p=>p.c[m]))),
+        '<b class="'+tone+'">'+sign(dot)+'</b>',z.length?range(lo,hi,dot,cap,tone):'N/A',
+        s.filter(p=>p.ids).length+' / '+s.length],task===k);
+ });
+ const s=pairs(task), audit=d.audit.find(x=>x.v===v&&x.task===task&&x.m===m);
+ let ctrl=options('variant','INT8 使用範圍',Object.fromEntries(Object.entries(variants).slice(0,4)),v)+options('metric','指標',metrics,m);
+ let details=s.map(p=>tr([p.b+' · '+p.order,fmt(p.a[m]),fmt(p.c[m]),sign(p.dx),p.a.delivered+' / '+p.c.delivered,
+     pct(p.a.acceptance,1)+' / '+pct(p.c.acceptance,1),p.ids?'相同':'有變',n(p.a.sclk_mhz_median,0)+' / '+n(p.c.sclk_mhz_median,0)]));
+ el('view').innerHTML='<div class="tools">'+ctrl+'</div><section><div class="head"><h2>'+metrics[m][0]+' · '+metrics[m][1]+'</h2><span class="tag">'+d.runs.length+' 個原始樣本</span></div>'+
+ '<p>點選題目睇逐輪數據。每一對都用相同輸入。FP16 同 INT8 各欄係獨立中位數，差值用配對百分比中位數。</p>'+
+ table(['題目','輸入','FP16','INT8','配對差值',axis(cap),'ID 相同 / 有效'],tableRows)+
+ '<div class="legend">圓點係中位數，線段係最小至最大。正值表示該數量增加。<b class="plus">綠色較佳</b>，<b class="minus">橙色較差</b>，跨零、兩種次序範圍冇重疊或資料不足用灰色。接納率差值係相對百分比。分母為零顯示 N/A。</div></section>'+
+ '<section><h2>'+tasks[task]+' · 每對實測</h2><p>每格依次列 FP16 / INT8。AB 表示先跑 FP16，BA 表示先跑 INT8。</p>'+
+ table(['區組','FP16','INT8','相對差','交付枚數','MTP 接納率','輸出 ID','時脈中位 MHz'],details)+
+ '<p class="small">AB 中位 '+sign(audit?.ab)+'，BA 中位 '+sign(audit?.ba)+'。</p>'+
+ '<div class="legend">Decode 由第一枚至最後一枚有效輸出計時，分子係交付數減一。輸出有變會影響驗證次數、接納率同總時間。四款分派共用每輪嘅 FP16 對照。Rust 只作完整生成速度觀察。寫作、數學、編程、Rust 用抽樣，其餘用 greedy。</div></section>';
+ document.querySelectorAll('#view th:nth-child(6)').item(0).classList.add('chart');
+ el('variant').onchange=e=>{v=e.target.value;main()};el('metric').onchange=e=>{m=e.target.value;main()};
+ document.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>{task=b.dataset.task;main()})
+}
+
+function gpu(){
+ const modes={iq_lut:'LDS 查表',iq_wide:'分段解包',header:'K256 共用標頭'};
+ const group=d.kernels.filter(x=>x.mode===mode).sort((a,b)=>a.fmt.localeCompare(b.fmt)||a.n-b.n);
+ const cap=Math.max(5,...group.map(x=>Math.ceil(Math.max(Math.abs(x.hi-1),Math.abs(x.lo-1))*100)));
+ let rows=group.map(x=>{
+    const tone=x.lo>1?'plus':x.hi<1?'minus':'unsure';
+    return tr([x.fmt+' · L'+x.layer,n(x.n,0),n(x.us,1),'<b class="'+tone+'">'+n(x.x,3)+'×</b>',
+          range(100*(x.lo-1),100*(x.hi-1),100*(x.x-1),cap,tone),n(x.lo,3)+' – '+n(x.hi,3),x.rounds.length]);
+ });
+ el('view').innerHTML='<div class="tools">'+options('mode','INT8 解包方式',modes,mode)+'</div>'+
+ '<section><div class="head"><h2>固定路由 · Gate 同 Up 投影</h2><span class="tag">原權重 · 同一批專家</span></div>'+
+ '<p>橫線係配對加速嘅範圍，圓點係中位數。1.25× 代表每秒完成嘅投影多 25%，同一份工作用時少 20%。</p>'+
+ table(['格式 · 層','實際 T','INT8 µs','相對 FP16',axis(cap),'最低至最高 ×','輪數'],rows)+
+ '<div class="legend">兩邊都計埋各自嘅 activation 打包。INT8 每層量化一次 Q8，再按專家重排，保留原 GGUF 權重碼同分組比例。權重已經喺 GPU，冇計 PCIe、Down 投影、attention、MTP 或其他層。灰色代表各輪結果跨過 1×。</div></section>'+
+ '<section><h2>點揀路徑</h2><p>IQ3_S 同 IQ3_XXS 要分開睇。以 LDS 查表為例，IQ3_XXS 喺 T=8,192 嘅差距跨過零。Q4_K、Q5_K 同其他未入圍格式保留原路徑。T=1 繼續用原本 decode 核心。</p></section>';
+ document.querySelectorAll('#view th:nth-child(5)').item(0).classList.add('chart');
+ el('mode').onchange=e=>{mode=e.target.value;gpu()}
+}
+function quality(){
+ const rows=d.routes.map(x=>tr([variants[x.v],n(x.n,0),pct(x.top),pct(x.overlap),pct(x.set),pct(x.rank),pct(x.end)]));
+ const sc=x=>x==null?'N/A':x===0?'0':x.toExponential(3);
+ const q=d.teacher.map(x=>tr([variants[x.v],pct(x.top),n(x.base,4),n(x.ppl,4),
+   x.base==null||x.ppl==null?'N/A':sign(100*(x.ppl/x.base-1)),sc(x.kl),pct(x.worst,3)]));
+ el('view').innerHTML='<section><div class="head"><h2>逐枚比較專家路由</h2><span class="tag">40 層 · Top‑8</span></div>'+
+ '<p>重疊率計每枚 token 揀中幾多個相同專家。集合一致要八個全中，次序一致再要求排列相同。</p>'+
+ table(['分派','輸入','首選一致','平均重疊','集合一致','次序一致','末層輸入相對 L2'],rows)+
+ '<div class="legend">路由比率包括未改動嘅層。只改末層時，最後一次路由喺 INT8 投影之前已經完成，所以路由一致唔足以判定輸出相同。L2 量度最後一層專家投影之前嘅 activation。</div></section>'+
+ '<section><h2>固定 token 重播 · 全詞表</h2>'+
+ (q.length?'<p>兩段開發資料，每段 256 枚前綴，之後固定輸入，合共比較 510 個位置，每個位置 248,320 個 logits。</p>'+
+ table(['分派','Top‑1 一致','FP16 PPL','候選 PPL','PPL 變化','平均 KL','最大相對 L2'],q)+
+ '<div class="legend">以 FP16 作參考，PPL 越低越好。正負變化只適用於呢兩段資料。呢項測試同自由生成分開，唔用作正式驗收。</div>':'<p>等候有實際分派證據嘅獨立測試。</p>')+'</section>';
+}
+let contrast='BC',rm='prefill_tps',split='fresh',weight='fixed';
+function repair(){
+ if(!d.fixes.length){el('view').innerHTML='<section>等候 FP16 修正版比較。</section>';return}
+ const weights={fixed:'Unsloth v3.5 UD-IQ3_S'};
+ if(d.fixes.some(x=>x.group==='gs'))weights.gs='GSQ-RCO-IQ3_XXS';
+ const gs=weight==='gs';
+ const sides={A:'原版 FP16',B:'修正 FP16',C:'INT8'};
+ const opts={AB:'原版 FP16 → 修正 FP16',BC:'修正 FP16 → INT8',AC:'原版 FP16 → INT8'};
+ const names=Object.fromEntries(Object.entries(metrics).filter(([k])=>d.fixes.some(x=>x.m==k)));
+ const a=d.fixes.filter(x=>x.group===weight&&x.pair===contrast&&x.m===rm)
+     .sort((x,y)=>Object.keys(tasks).indexOf(x.task)-Object.keys(tasks).indexOf(y.task));
+ const cap=Math.max(1,...a.map(x=>Math.ceil(Math.max(Math.abs(x.hi),Math.abs(x.lo)))));
+ const line=a.map(r=>{
+    const dir=r.n>=3&&r.overlap&&r.ab*r.ba>0&&(r.lo>0||r.hi<0);
+    const tone=dir?(r.x*metrics[rm][2]>0?'plus':'minus'):'unsure';
+    const f=x=>n(x,metrics[rm][1]==='秒'?3:2);
+    return tr([tasks[r.task],f(r.a),f(r.b),'<b class="'+tone+'">'+sign(r.x)+'</b>',
+      r.x==null?'N/A':range(r.lo,r.hi,r.x,cap,tone),sign(r.ab),sign(r.ba),r.ids+' / '+r.n]);
+ });
+ const rows=d.detail.filter(r=>r.split===split).sort((a,b)=>a.fmt.localeCompare(b.fmt)||a.t-b.t);
+ const list=rows.map(r=>{
+   const tone=r.lo>1?'plus':r.hi<1?'minus':'unsure';
+   return tr([r.fmt+' · L'+r.layer,n(r.t,0),pct(r.masked,1),n(r.original,3)+'×',
+      '<b class="'+tone+'">'+n(r.x,3)+'×</b>',n(r.lo,3)+' – '+n(r.hi,3)]);
+ });
+ const pick=d.choice;
+ el('view').innerHTML='<div class="tools">'+options('weight','權重',weights,weight)+options('contrast','比較',opts,contrast)+options('rm','指標',names,rm)+'</div>'+
+ '<section><div class="head"><h2>'+metrics[rm][0]+' · '+metrics[rm][1]+'</h2><span class="tag">'+(gs?'4 輪 · 4,959':'6 輪 · 3,200')+' 個常駐專家 · 同一執行檔</span></div>'+
+ '<p>每題配對差值以左欄作基準。每輪三款分派各跑一次，AB 係左欄先跑，BA 係右欄先跑。每組共用對照，只計一次。</p>'+
+ table(['題目',sides[contrast[0]],sides[contrast[1]],'配對差值',axis(cap),'AB','BA','ID 相同 / 有效'],line)+
+ '<div class="legend">圓點係中位數，線段係最小至最大。橫跨零或正反次序嘅範圍冇重疊時用灰色。生成內容有變會影響 decode 同總時間。Rust 係完整生成速度觀察，獨立長文用第 16 輪，唔同分層實驗混合統計。</div></section>'+
+ '<section><div class="head"><h2>UD-IQ3_S 固定路由 · INT8 相對兩款 FP16</h2>'+options('split','層別',{fresh:'另一批層覆核',repeat:'開發組'},split)+'</div>'+
+ '<p>同一批輸入、相同常駐權重。計埋各自打包、排序、Gate、Up、SwiGLU 同輸出寫回。加速倍數大過 1 即係 INT8 較快。</p>'+
+ table(['格式 · 層','實際 T','略過空組','相對原版','相對修正後','修正後對照範圍 ×'],list)+
+ '<div class="legend">IQ3_XXS 用 fp_'+pick.xxs+'，IQ3_S 用 fp_'+pick.s+'。INT8 用 '+pick.int8.selected+'。略過空組係每 64 行分四組後完全冇有效輸入嘅 16 行組別比例。兩邊都保留原有量化權重。</div></section>';
+ document.querySelectorAll('#view th:nth-child(5)').item(0).classList.add('chart');
+ el('contrast').onchange=e=>{contrast=e.target.value;repair()};
+ el('weight').onchange=e=>{weight=e.target.value;repair()};
+ el('rm').onchange=e=>{rm=e.target.value;repair()};
+ el('split').onchange=e=>{split=e.target.value;repair()};
+}
+let directMode=d.l0.some(r=>r.mode==='linked')?'linked':'input_fast',cost='complete',test='BC',dm='prefill_tps';
+function direct(){
+ const modes={input_fast:'直接讀 Q8 · 完整 scale 表',input_alt:'直接讀 Q8 · 輪替 scale 表',input_extra:'直接讀 Q8 · K128 shuffle',
+     iq_rows:'先重排 · 連續 Q8',iq_final:'先重排 · 共用 scale',iq_alt:'先重排 · 逆序預取'};
+ if(d.l0.some(r=>r.mode==='linked'))modes.linked='直接讀 Q8 · 最終連結模組';
+ if(directMode==='linked')cost='complete';
+ const cases=d.l0.filter(r=>r.mode===directMode&&r.stage===cost);
+ function value(x){
+   if(!x)return 'N/A';
+   const klass=x.lo>1?'plus':x.hi<1?'minus':'unsure';
+   return '<b class="'+klass+'">'+n(x.x,3)+'×</b><div class="hint">'+n(x.lo,3)+' – '+n(x.hi,3)+'</div>';
+ }
+ const shapes=Array.from(new Set(cases.map(r=>r.t))).sort((x,y)=>x-y);
+ const body=shapes.map(t=>tr([n(t,0),...['IQ3_XXS','IQ3_S'].flatMap(fmt=>['repeat','fresh'].map(split=>
+       value(cases.find(r=>r.t===t&&r.fmt===fmt&&r.split===split))))]));
+ const controls=options('directMode','INT8 排程',modes,directMode)+(directMode==='linked'?
+   '<span class="tag">包括打包同投影</span>':options('cost','成本',{complete:'包括打包同重排',prepacked:'預先準備好輸入'},cost));
+ const count=cases.filter(x=>x.lo>1).length;
+ const section='<section><div class="head"><h2>IQ3 投影 · 相對修正 FP16</h2><span class="tag">'+count+' / '+cases.length+' 組六輪全快</span></div>'+
+    '<p>每格上行係配對加速倍數中位，下行係六輪範圍。大過 1 代表 INT8 快。每組用同一批實際專家同輸入，權重已載入。</p>'+
+    table(['實際 T','IQ3_XXS 開發層','IQ3_XXS 覆核層','IQ3_S 開發層','IQ3_S 覆核層'],body)+
+    '<div class="legend"><b class="plus">綠色六輪全快</b>，<b class="minus">橙色六輪全慢</b>，跨 1 用灰色。T 係實際投影行數。固定路由包含 Gate、Up、SwiGLU 同輸出，未計選擇專家、Down、傳輸同生成。預先備好輸入只作診斷。</div></section>';
+ const labels={dev22:'開發 474',dev68:'開發 1,436',...tasks};
+ const group=d.direct.filter(x=>x.m===dm&&x.pair===test);
+ const names=Object.fromEntries(Object.entries(metrics).filter(([k])=>d.direct.some(x=>x.m===k)));
+ const title={A:'修正 IQ3',B:'再修正其他 FP16',C:'加短批 INT8'};
+ const cap=Math.max(1,...group.map(x=>Math.ceil(Math.max(Math.abs(x.lo),Math.abs(x.hi)))));
+ const lines=Object.keys(labels).flatMap(k=>{
+   let x=group.find(x=>x.task===k);
+   if(!x)return [];
+   const tone=x.overlap&&(x.lo>0||x.hi<0)?(x.x*metrics[dm][2]>0?'plus':'minus'):'unsure';
+   const trace=d.fullTrace.find(r=>r.task===k);
+   const active=d.dispatch[k]||(trace?(trace.pairs?'部分 INT8':'FP16'):'未逐段追蹤');
+   const digits=metrics[dm][1]==='秒'?3:2;
+   return [tr([labels[k],test==='AB'?'兩邊 FP16':active,
+      n(x.a,digits),n(x.b,digits),'<b class="'+tone+'">'+sign(x.x)+'</b>',range(x.lo,x.hi,x.x,cap,tone),x.ids+' / '+x.n])];
+ });
+ const app=group.length?'<section><div class="head"><h2>實際推理 · '+metrics[dm][0]+' '+metrics[dm][1]+'</h2><span class="tag">4 輪 · 第五版</span></div>'+
+     '<div class="tools">'+options('test','比較',{BC:'修正 FP16 → 加短批 INT8',AB:'修正 IQ3 → 再修正其他 FP16',AC:'修正 IQ3 → 全部改動'},test)+options('dm','指標',names,dm)+'</div>'+
+     table(['題目','另跑追蹤',title[test[0]],title[test[1]],'配對差值',axis(cap),'ID 相同 / 有效'],lines)+
+     '<div class="legend">圓點同線段代表配對中位數同最小至最大。時間越短越好。INT8 按實際分批行數啟用，IQ3_XXS 上限 1,536，IQ3_S 上限 512。長批只可按實際分派解讀。輸出 ID 變化會改變草稿接納同生成耗時。</div></section>':'';
+ const trace=d.fullTrace.length?'<section><div class="head"><h2>直接讀 Q8 嘅實際分派</h2><span class="tag">C · 計時外重播</span></div>'+
+   '<p>每段列出批數 × 矩陣行數。XXS 同 S 代表使用 INT8 嘅 IQ3 格式。重用次數按每次投影啟動計。</p>'+
+   table(['題目','輸入','分批同路徑','INT8 / IQ3 專家配對','打包','重用','對首輪 C 嘅 ID'],d.fullTrace.map(r=>
+     tr([labels[r.task],n(r.n,0),r.tiles.replaceAll('x',' × '),n(r.pairs,0)+' / '+n(r.total,0),n(r.pack,0),n(r.reuse,0),r.same?'相同':'有變'])))+
+   '</section>':'';
+ el('view').innerHTML='<div class="tools">'+controls+'</div>'+section+app+trace;
+ el('directMode').onchange=e=>{directMode=e.target.value;direct()};
+ if(directMode!=='linked')el('cost').onchange=e=>{cost=e.target.value;direct()};
+ if(group.length){
+   el('test').onchange=e=>{test=e.target.value;direct()};
+   el('dm').onchange=e=>{dm=e.target.value;direct()};
+ }
+}
+function show(){
+ document.querySelectorAll('nav button').forEach(b=>{
+   b.setAttribute('aria-selected',String(b.dataset.tab===tab));
+   b.onclick=()=>{tab=b.dataset.tab;show()};
+ });
+ el('status').innerHTML=d.preview?'<p class="flag">測量進行中，只顯示已完成配對。結果可能會改變。</p>':'';
+ el('sub').textContent='Qwen4‑35B‑A3B · Q8 PLE · MTP‑2 · 零快取'+(tab==='repair'?'':' · Unsloth v3.5 UD-IQ3_S · 3,200 個常駐專家');
+ ({app:main,gpu,quality,repair,direct})[tab]();
+}
+show();
+</script>
+</body>
+</html>

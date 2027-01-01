@@ -1,0 +1,22 @@
+{
+  "arms": {
+    "A": "base",
+    "F": "q5,gqa,scan,conv,hc,down",
+    "D": "q5,gqa,scan,conv,hc,down",
+    "I": "q5,gqa,scan,conv,hc,down,iq3"
+  },
+  "sequence": [
+    "AFDI"
+  ],
+  "int8": {
+    "D": [
+      8192,
+      8192
+    ],
+    "I": [
+      8192,
+      8192
+    ]
+  },
+  "round_id": 18
+}

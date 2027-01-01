@@ -1,0 +1,12 @@
+{
+  "images": {"iq":"target/agent-resident8/shared/v1/iq.hsaco","projection":"target/agent-unpack/shared/probe.co","norm":"target/agent-norm/shared/v02/norm.hsaco"},
+  "reuse": false,
+  "rules": [
+    {"image":"iq","op":"Iq3Xxs","symbol":"iqd_half_10_full","group":"iq","shapes":[[6656,19968],[19968,6656],[6656,4096],[3072,9216]],"range":[128,8192],"tile":[64,512],"threads":256},
+    {"image":"iq","op":"Iq3Xxs","symbol":"iqd_raw_10","group":"iq","shapes":[[6656,19968],[19968,6656],[6656,4096],[3072,9216]],"range":[128,8192],"tile":[64,512],"threads":256},
+    {"image":"iq","op":"Iq3S","symbol":"iqd_raw_12","group":"iq","shapes":[[4096,6656],[3072,9216]],"range":[128,8192],"tile":[64,512],"threads":256},
+    {"image":"projection","op":"Q8","symbol":"sp_proj_q8_short","group":"q8","shapes":[[2048,12288],[4096,2048],[3072,12288],[3072,4096],[4096,3072],[3072,768],[768,3072]],"range":[128,256],"tile":[64,256],"threads":256},
+    {"image":"projection","op":"Q8","symbol":"sp_proj_q8_stream","group":"q8","shapes":[[2048,12288],[4096,2048],[3072,12288],[3072,4096],[4096,3072],[3072,768],[768,3072]],"range":[257,8192],"tile":[64,512],"threads":256},
+    {"image":"norm","op":"NormInject","symbol":"normx_tile_io","group":"norm","shapes":[[2048,4]],"range":[256,895],"tile":null,"threads":256}
+  ]
+}

@@ -1,0 +1,19 @@
+[package]
+name = "spud-pack"
+version.workspace = true
+rust-version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+portable = ["spud-format/portable"]
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4", features = ["derive"] }
+spud-gguf = { path = "../../crates/spud-gguf", features = ["clap"] }
+serde_json.workspace = true
+sha2.workspace = true
+spud-format = { path = "../../crates/spud-format" }
+hex = "0.4"

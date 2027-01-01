@@ -1,0 +1,4 @@
+*.cmd text eol=crlf
+*.ico binary
+# Preserve the exact input and trailing lines of the long-context benchmark.
+tests/fixtures/rust-70k-test.txt whitespace=-blank-at-eof

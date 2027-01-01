@@ -1,0 +1,50 @@
+# Local builds, temporary worktrees and machine settings
+/target/
+/models/
+/dist/
+*.zip
+*.bundle
+*.dll
+*.pfx
+*.pem
+*.key
+*.dmp
+*.profraw
+*.pyc
+/.*/
+!/.github/
+*.exe
+*.pdb
+*.hsaco
+*.bak
+*.env
+.env.*
+!.env.example
+
+# Model weights and incomplete downloads or conversions
+*.gguf
+*.gguf_file
+*.safetensors
+*.spud
+*.spudple
+*.spudple.json
+*.spudple.json.*.partial
+*.spud.*.partial
+*.spudple.*.partial
+.spud-download-*.partial
+
+# Keep raw prompts, generated answers and machine logs local.
+# Reviewed summaries and reproducible fixtures belong in docs/ and tests/.
+/benchmark-results/
+# These full exports stay local. The reviewed CSV parts and indexes are tracked.
+/docs/results/gfx1201-trial/L0-retime.csv
+/docs/results/gfx1201-trial/measurements.csv
+/docs/results/gfx1201-trial/panels.csv
+/docs/results/gfx1201-trial/reuse.csv
+/resident.json
+*.log
+__pycache__/
+
+# Historical development artifacts excluded from source releases.
+/docs/kv-experts.zh-HK.pdf
+/tests/s9/wiring.patch

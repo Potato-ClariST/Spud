@@ -1,0 +1,28 @@
+[package]
+name = "spud-bench"
+version.workspace = true
+rust-version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+dflash-eval = []
+
+[dependencies]
+spud-control={path="../../crates/spud-control"}
+spud-chat = { path = "../../crates/spud-chat" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2.workspace = true
+spud-format = { path = "../../crates/spud-format" }
+spud-reference = { path = "../../crates/spud-reference" }
+regex = "1"
+hex = "0.4"
+clap = { version = "4", features = ["derive"] }
+getrandom = { version = "0.4", features = ["std"] }
+ureq = { version = "3.5", default-features = false }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["rt", "net", "sync", "time"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

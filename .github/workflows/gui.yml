@@ -1,0 +1,49 @@
+name: GUI
+
+# The WPF shell needs a hosted Windows machine, so it runs only when it changes.
+on:
+  push:
+    branches: [main]
+    paths: &gui
+      - .github/workflows/gui.yml
+      - scripts/Build-SpudGui.ps1
+      - tools/spud-gui/**
+  pull_request:
+    paths: *gui
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  windows-gui:
+    name: Windows WPF GUI build & offline tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Spud-GUI.exe
+        shell: powershell
+        run: .\scripts\Build-SpudGui.ps1
+
+      - name: Run GUI download tests
+        shell: powershell
+        run: .\tools\spud-gui\tests\Test-Download.ps1
+
+      - name: Run GUI transport tests (standard & portable)
+        shell: powershell
+        run: |
+          .\tools\spud-gui\tests\Test-Transport.ps1
+          .\tools\spud-gui\tests\Test-Transport.ps1 -Portable
+
+      - name: Run GUI desktop smoke tests (standard & portable)
+        shell: powershell
+        run: |
+          .\tools\spud-gui\tests\Test-Desktop.ps1
+          .\tools\spud-gui\tests\Test-Desktop.ps1 -Portable

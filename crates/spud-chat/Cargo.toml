@@ -1,0 +1,17 @@
+[package]
+name = "spud-chat"
+version.workspace = true
+rust-version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+regex = "1"
+getrandom = { version = "0.4", features = ["std"] }
+spud-format = { path = "../spud-format" }
+minijinja = { version = "2", features = ["fuel", "json"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

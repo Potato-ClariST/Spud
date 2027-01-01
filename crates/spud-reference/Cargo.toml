@@ -1,0 +1,22 @@
+[package]
+name = "spud-reference"
+version.workspace = true
+rust-version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+observe-gguf = []
+
+[dependencies]
+anyhow.workspace = true
+half = "2"
+spud-gguf = { path = "../spud-gguf" }
+sha2.workspace = true
+hex = "0.4"
+serde_json.workspace = true
+spud-format = { path = "../spud-format" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

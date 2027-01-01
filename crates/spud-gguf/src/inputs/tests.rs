@@ -275,15 +275,29 @@ fn overrides_must_have_complete_roles_and_exact_axes() {
 }
 
 #[test]
-fn direct_requires_all_shards_even_for_an_overridden_table() {
-    let parts = BTreeMap::from([(0, part(0, "a")), (1, part(1, "b"))]);
-    assert!(qwen4::validate_parts(&inventory(&parts).unwrap(), true).is_ok());
-    assert!(
-        directory::complete(&parts)
-            .unwrap_err()
-            .to_string()
-            .contains("missing shard")
-    );
+fn direct_shard_rules_follow_the_model_family() {
+    // One main GGUF with two tensors, plus one absent PLE-only shard.
+    let make = || {
+        let mut root = part(0, "a");
+        root.split.count = 2;
+        root.dir.entries.extend(part(0, "b").dir.entries);
+        BTreeMap::from([(0, root)])
+    };
+    let parts = make();
+    let base = inventory(&parts).unwrap();
+    assert!(qwen4::validate_parts(&base, true).is_ok());
+    assert!(qwen4::validate_parts(&base, false).is_err());
+    for assemble in [transformer::assemble as Importer, nemochonk::assemble] {
+        let error = assemble(make(), fixture(), &mut Inspection::default(), true)
+            .err()
+            .expect("incomplete non-Qwen4 model accepted");
+        assert!(error.to_string().contains("missing shard"));
+    }
+    let mut parts = make();
+    parts.get_mut(&0).unwrap().dir.entries[0].name = TABLE.into();
+    assert!(qwen4::validate_parts(&inventory(&parts).unwrap(), true).is_err());
+    parts.get_mut(&0).unwrap().dir.entries.clear();
+    assert!(qwen4::validate_parts(&inventory(&parts).unwrap(), true).is_err());
 }
 
 #[test]

@@ -18,7 +18,7 @@ Start a chat
    To switch to Traditional Chinese, open Server settings and choose Language.
 2. Models are separate. Pick one of these options on the Dashboard.
    - Have a supported GGUF? Drop it into the window or click Open model.
-     For a split GGUF, keep all shards together and open the first one.
+     Open the first GGUF part. See the Qwen4 instructions below.
    - Need a model? Click Get a model. Muse Glimmer IQ3_XXS is one GGUF file.
      Check the size and license, click Prepare download, choose a folder
      and click Start download. Leave the option to select the model enabled.
@@ -33,7 +33,9 @@ Model files
 -----------
 Muse and NemoChonk Nano need no PLE for text chat. Qwen4 opens the main GGUF
 directly and uses a Spud v2 .spudple file for paged Engram weights. Keep it
-with both GGUF parts. Spud Console recognizes the listed table filenames.
+with GGUF part 1. For the two listed Unsloth models, skip part 2. Its only
+content is a 4-bit n-gram table. The .spudple replaces it with a table
+converted from 8-bit Q8_0. Spud Console recognizes the listed filenames.
 For other names, browse for the table in Models.
 If you only have the raw Q8_0 Engram file, choose Build PLE. Allow about
 20.35 GiB of free space. Keep the new .spudple and .spudple.json together.

@@ -8,7 +8,18 @@ pub(super) fn companion(args: &Options, model: &Path, saved: &Value) -> Result<O
             .map(Path::new)
     };
     let Some(path) = args.ple.as_deref().or_else(previous) else {
-        // Let the loader identify the family and discover a same-stem Qwen4 sidecar.
+        // Prefer the usual same-stem table, then the exact catalogue filenames.
+        if !model.with_extension("spudple").is_file() {
+            for quant in ["UD-IQ4_XS", "UD-Q4_K_XL"] {
+                let filename = format!("Qwen4-35B-A3B-{quant}-00001-of-00002.gguf");
+                if model.file_name() == Some(filename.as_ref()) {
+                    let table = model.with_file_name(format!("{quant}-Q8.spudple"));
+                    if table.is_file() {
+                        return Ok(Some(std::path::absolute(table)?));
+                    }
+                }
+            }
+        }
         return Ok(None);
     };
     ensure!(

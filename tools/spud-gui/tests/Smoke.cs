@@ -25,15 +25,14 @@ namespace SpudGui
             return catalog.All(o => IsGguf(o.File) && o.Source != TableSource) &&
                 catalog[0].Quant == null && !catalog[0].Preview &&
                 catalog.Count(o => o.Quant != null && o.Source == QwenSource &&
-                    o.Links.Split('\n').Length == 3 && o.Links.Contains(o.Second + " " + SecondHash) &&
-                    o.Links.EndsWith(o.Table + " " + PleHash) && o.Total == o.Bytes + 33366081728L) == 2;
+                    o.Links.Split('\n').Length == 2 && !o.Links.Contains("-00002-of-") &&
+                    o.Links.EndsWith(o.Table + " " + PleHash) && o.Total == o.Bytes + 21845823488L) == 2;
         }
         internal static bool CheckResumedModel(string root)
         {
             var offer = catalog.First(o => o.Quant != null);
-            var rest = offer.Links.Split(new[]{Environment.NewLine}, StringSplitOptions.None).Skip(2).ToArray();
-            if (CompletedQwen(rest, root) != null) return false;
-            File.WriteAllBytes(Path.Combine(root, offer.Second), new byte[0]);
+            var rest = offer.Links.Split(new[]{Environment.NewLine}, StringSplitOptions.None).Skip(1).ToArray();
+            if (CompletedQwen(rest, Path.Combine(root, "missing")) != null) return false;
             return CompletedQwen(rest, root) == Path.Combine(root, offer.File) &&
                 CompletedQwen(new[]{"https://example.invalid/" + offer.Table}, root) == null;
         }

@@ -313,8 +313,8 @@ pub fn resolve(args: Inputs, checks: &mut Inspection, inspect_json: bool) -> Res
     resolve_open(args, checks, inspect_json, None)
 }
 
-/// Direct mode keeps the already identified file open and requires complete
-/// main shards. The optional PLE is a paged companion, never a raw override.
+/// Direct mode keeps the identified file open. Each family validates its
+/// shard set. Only Qwen4 can replace a PLE-only shard with a paged table.
 pub fn resolve_open(
     mut args: Inputs,
     checks: &mut Inspection,
@@ -359,9 +359,6 @@ pub fn resolve_open(
     }
     result?;
     let import = importer.context("missing metadata shard split.no=0")?;
-    if direct {
-        directory::complete(&parts)?;
-    }
     if inspect_json
         && matches!(
             checks.architecture.as_deref(),

@@ -21,7 +21,7 @@ Run a local AI chat or connect your AI apps to a model on Windows. Spud v0.1.0 i
 
 Get [Muse IQ3_XXS](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) from AtomicChat, [Qwen4 UD-IQ4_XS or UD-Q4_K_XL](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad) from Unsloth, or [NemoChonk Nano IQ2_S](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) from ISTA-DASLab. Other quantizations may work but are untested for this release.
 
-Qwen4 needs both original GGUF parts and a converted Engram n-gram table. See the [exact files for each model](docs/models.md) for the two parts and the Spud v2 table hosted by Potato-ClariST.
+For the listed Qwen4 models, [download only GGUF part 1 and the converted n-gram table](docs/models.md). Skip part 2. Its 4-bit table is replaced by a Spud v2 `.spudple` converted from an 8-bit Q8_0 source and hosted by Potato-ClariST.
 
 ## Help
 

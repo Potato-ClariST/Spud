@@ -9,15 +9,13 @@ pub(super) fn assemble(
     mut parts: BTreeMap<u64, Part>,
     args: Inputs,
     checks: &mut Inspection,
-    direct: bool,
+    _direct: bool,
 ) -> Result<Plan> {
     ensure!(
         args.ple.is_none() && args.mtp.is_none() && args.mmproj.is_none(),
         "Dense text needs no PLE, MTP or vision files"
     );
-    if !direct {
-        super::directory::complete(&parts)?;
-    }
+    super::directory::complete(&parts)?;
     let meta = &mut parts.get_mut(&0).context("missing root shard")?.dir.meta;
     let architecture = muse::ARCH;
     ensure!(

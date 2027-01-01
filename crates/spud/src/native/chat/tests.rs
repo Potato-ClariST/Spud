@@ -225,6 +225,20 @@ fn choose_gguf_without_forcing_ple_and_keep_v2_pair_checks() -> Result<()> {
     assert!(!picker::direct(&pack, None)?);
     assert!(picker::direct(&pack, Some(&pages)).is_err());
     assert!(picker::direct(&pages, None).is_err());
+
+    use clap::Parser;
+    let crate::Command::Chat(args) = crate::Cli::try_parse_from(["spud", "chat"])?.command else {
+        unreachable!()
+    };
+    for quant in ["UD-IQ4_XS", "UD-Q4_K_XL"] {
+        let gguf = dir.join(format!("Qwen4-35B-A3B-{quant}-00001-of-00002.gguf"));
+        let table = dir.join(format!("{quant}-Q8.spudple"));
+        File::create_new(&gguf)?;
+        File::create_new(&table)?;
+        assert_eq!(gguf::companion(&args, &gguf, &Value::Null)?, Some(table));
+        File::create_new(gguf.with_extension("spudple"))?;
+        assert_eq!(gguf::companion(&args, &gguf, &Value::Null)?, None);
+    }
     fs::remove_dir_all(dir)?;
     Ok(())
 }

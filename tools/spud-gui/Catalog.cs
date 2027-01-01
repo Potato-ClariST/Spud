@@ -14,23 +14,20 @@ namespace SpudGui
             public bool Recommended, Preview;
             public long Bytes;
             public string Table { get { return Quant + "-Q8.spudple"; } }
-            public string Second { get { return File.Replace("-00001-of-", "-00002-of-"); } }
             public string Links {
                 get {
                     string root = "https://huggingface.co/" + Source + "/resolve/" + Revision + "/";
                     if (Quant == null) return root + File + " " + Hash;
                     root += Quant + "/";
                     return String.Join(Environment.NewLine, root + File + " " + Hash,
-                        root + Second + " " + SecondHash,
                         "https://huggingface.co/" + TableSource + "/resolve/" + TableRevision + "/" + Table + " " + PleHash);
                 }
             }
-            public long Total { get { return Bytes + (Quant == null ? 0 : 11520258240L + 21845823488L); } }
+            public long Total { get { return Bytes + (Quant == null ? 0 : 21845823488L); } }
         }
 
         const string QwenSource = "unsloth/Qwen4-35B-A3B-GGUF";
         const string QwenRevision = "3260a77d6f04ad2a5b227b1915b6a1d148140fad";
-        const string SecondHash = "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4";
         const string TableSource = "Potato-ClariST/Qwen4-35B-A3B-Spud";
         const string TableRevision = "25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb";
         const string PleHash = "cfe8606d9e7874d232df398d2bd87fafbaca86546e1f87b4c962e0e6393f6b9b";
@@ -58,22 +55,21 @@ namespace SpudGui
         {
             var name = Path.GetFileName(path);
             var offer = catalog.FirstOrDefault(o => o.Quant != null &&
-                (String.Equals(o.File, name, StringComparison.OrdinalIgnoreCase) ||
-                 String.Equals(o.Second, name, StringComparison.OrdinalIgnoreCase)));
+                String.Equals(o.File, name, StringComparison.OrdinalIgnoreCase));
             if (offer == null || File.Exists(Path.ChangeExtension(path, ".spudple"))) return "";
             string file = Path.Combine(Path.GetDirectoryName(path), offer.Table);
             return File.Exists(file) ? file : "";
         }
 
         // Pausing a batch removes completed lines. Reconnect the remaining
-        // catalogue URLs to part 1 only when all three siblings are present.
+        // catalogue URLs to part 1 once the GGUF and converted table are present.
         static string CompletedQwen(string[] lines, string directory)
         {
             if (lines.Length == 0) return null;
             var pending = Environment.NewLine + String.Join(Environment.NewLine, lines);
             foreach (var o in catalog.Where(o => o.Quant != null)) {
                 if ((Environment.NewLine + o.Links).EndsWith(pending, StringComparison.Ordinal) &&
-                    new[]{o.File, o.Second, o.Table}.All(f => File.Exists(Path.Combine(directory, f))))
+                    new[]{o.File, o.Table}.All(f => File.Exists(Path.Combine(directory, f))))
                     return Path.Combine(directory, o.File);
             }
             return null;
@@ -103,7 +99,7 @@ namespace SpudGui
                 detail.Text = level + "   ·   " + (o.Quant == null ? L.T("文字對話","Text chat") : L.T("文字對話及編程","Text chat and coding")) +
                     "   ·   " + Plan.GiB(o.Total) + L.T(" GiB 下載及磁碟空間"," GiB download and disk") +
                     "\n" + L.T("參考規劃","Example plan") + "   ·   RX 9070 XT / 64 GiB   ·   256K   ·   RAM / VRAM   " + o.Example + " GiB" +
-                    (o.Quant == null ? "" : "\n" + L.T("兩個 GGUF 分片，另加已轉換的 n-gram 表。來源為 ", "Two GGUF parts plus the converted n-gram table from ") + TableSource) +
+                    (o.Quant == null ? "" : "\n" + L.T("只需第一分片。第二分片的 4-bit 表由 Q8_0 轉換的 n-gram 表取代，來源為 ", "Part 1 only. Replace the 4-bit table in part 2 with the n-gram table converted from Q8_0 by ") + TableSource) +
                     "\n" + L.T("其他量化版本可能可用，但未經測試。","Other quantizations may work but are untested.") +
                     "\n" + o.Source + "  @ " + o.Revision.Substring(0,8) + "   ·   " + o.License;
                 select.Content = L.T("加入下載清單","Prepare download");

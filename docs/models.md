@@ -9,8 +9,8 @@ Use the links below to download manually from Hugging Face. Select **Download** 
 | Model and quantization | Original GGUF files | Converted n-gram table | Total download |
 | --- | --- | --- | ---: |
 | Muse Glimmer 1.5 30B IQ3_XXS | [AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) | None | 10.38 GiB |
-| Qwen4 35B A3B UD-IQ4_XS | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) + [part 2](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) | 50.18 GiB |
-| Qwen4 35B A3B UD-Q4_K_XL | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) + [part 2](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) | 54.10 GiB |
+| Qwen4 35B A3B UD-IQ4_XS | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) | 39.45 GiB |
+| Qwen4 35B A3B UD-Q4_K_XL | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) | 43.37 GiB |
 | NemoChonk Nano 95B A7B GSQ-RCO IQ2_S (preview) | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | None | 31.71 GiB |
 
 Review the publisher's model card and license before downloading. Allow additional space for Windows and temporary files. Use **Models → Estimate memory** to check your PC. Nano needs substantial system RAM.
@@ -19,7 +19,7 @@ Review the publisher's model card and license before downloading. Allow addition
 
 For **Muse** or **Nano**, open the single GGUF in **Models**. Leave GGUF companions blank for text chat.
 
-For **Qwen4**, download all three files in one row. Keep both original GGUF parts, including the second shard. Open part 1. Spud Console looks for the matching `.spudple` in the same folder. You can also select it under **GGUF companions**.
+For **Qwen4**, download **only part 1 and the converted table** in the same row. Open the GGUF named `00001-of-00002`. Skip part 2. It contains only the original 4-bit (IQ4_NL) n-gram table. The `.spudple` in the table above replaces it with a paged table converted from the 8-bit Q8_0 source. Spud Console looks for the matching `.spudple` in the same folder. You can also select it under **GGUF companions**.
 
 Spud reads the model weights directly from GGUF. The Engram n-gram table uses Spud v2 paging. Only this converted table comes from Potato-ClariST. Both rows use the same table data, so you can reuse an existing verified table by selecting it manually. If you have the raw Q8_0 Engram table, choose **Build PLE** and allow another 20.35 GiB. Keep the generated `.spudple.json` receipt with the table.
 

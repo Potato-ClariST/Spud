@@ -114,7 +114,7 @@ namespace SpudGui
                         var result = await Tool("spud.exe", args.ToArray(), token);
                         var fields = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(result);
                         Remember();
-                        Status(L.T("已讀取全部分片。來源指紋 ", "All shards read. Source fingerprint ") + fields["fingerprint"]);
+                        Status(L.T("已驗證模型檔案。來源指紋 ", "Model files verified. Source fingerprint ") + fields["fingerprint"]);
                         return;
                     }
                     await Tool("spud-pack.exe", new[] { "verify", "--model", model }, token);
@@ -354,8 +354,8 @@ namespace SpudGui
             string path = Ui<TextBox>("Model").Text.Trim();
             Show("DirectOptions", IsGguf(path));
             Ui<TextBlock>("FileInfo").Text = IsGguf(path)
-                ? L.T("Muse 和 Nano 文字對話請留空。Qwen4 會自動尋找同名 .spudple，也可選擇現有附檔，或用「建立附檔」處理 Q8_0 Engram。",
-                    "Leave this blank for Muse or Nano text chat. Qwen4 finds a .spudple with the same name. You can also browse for one or use Build PLE with a Q8_0 Engram file.")
+                ? L.T("Muse 和 Nano 文字對話請留空。清單中的 Qwen4 只需第一分片及 Q8_0 .spudple，也可選擇現有附檔，或用「建立附檔」處理 Q8_0 Engram。",
+                    "Leave this blank for Muse or Nano text chat. The listed Qwen4 models need only part 1 and a Q8_0 .spudple. You can also browse for one or use Build PLE with a Q8_0 Engram file.")
                 : path.EndsWith(".spud", StringComparison.OrdinalIgnoreCase)
                     ? L.T("Qwen4 的 Spud v2 模型包需與同名 .spudple 放在一起。", "Keep a Qwen4 Spud v2 pack and its matching .spudple together.")
                     : L.T("請開啟支援的 GGUF 主模型，毋須轉換。也可選擇 Spud v2 模型包。", "Open a supported GGUF without converting it. Spud v2 packs also work.");

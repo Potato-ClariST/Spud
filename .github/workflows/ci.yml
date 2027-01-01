@@ -18,9 +18,141 @@ env:
   RUSTFLAGS: -Dwarnings
 
 # Public PRs and pushes use hosted runners only. No deployment or GPU credentials.
+# `changes` routes expensive jobs by modified paths; `CI` aggregates every job so
+# branch protection can require a single stable status check even for docs-only PRs.
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: &linux ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      python: ${{ steps.filter.outputs.python }}
+      web_ui: ${{ steps.filter.outputs.web_ui }}
+      repomap: ${{ steps.filter.outputs.repomap }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: filter
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          all_true() {
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "python=true" >> "$GITHUB_OUTPUT"
+            echo "web_ui=true" >> "$GITHUB_OUTPUT"
+            echo "repomap=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            echo "Manual dispatch: running all CI suites."
+            all_true
+          fi
+
+          base=""
+          if [[ "$EVENT" == "pull_request" && -n "$PR_BASE" ]]; then
+            base="$PR_BASE"
+          elif [[ "$EVENT" == "push" && "$PUSH_BEFORE" =~ [1-9a-f] ]]; then
+            base="$PUSH_BEFORE"
+          fi
+
+          if [[ -z "$base" ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "No comparable base commit: running all CI suites."
+            all_true
+          fi
+
+          changed=$(git diff --name-only "$base" HEAD)
+          echo "Changed files:"
+          echo "${changed:-<none>}"
+
+          match() {
+            printf '%s\n' "$changed" | grep -Eq "$1"
+          }
+
+          rust=false
+          python=false
+          web_ui=false
+          repomap=false
+
+          if match '^\.github/workflows/ci\.yml$|^Cargo\.(toml|lock)$|^Spud\.cmd$|^THIRD_PARTY\.md$|^docs/upstream-provenance\.md$|^docs/results/|^(build|crates|third_party)/|^tools/(hip-smoke|spud-bench|spud-pack)/|^scripts/(rust_notices\.py|Build-SpudPortable\.ps1|analyze_draft\.py|portable/)|^tests/(test_|bench_|report_|speed_gate|quick_tasks|long_tasks|grade_long_tasks|nemochonk/|wmma/)'; then
+            rust=true
+          fi
+          if match '^\.github/workflows/ci\.yml$|^tests/(p0|p1|p3|s2|s8)/|^crates/|^scripts/|^docs/results/'; then
+            python=true
+          fi
+          if match '^\.github/workflows/ci\.yml$|^tests/check_chat_ui\.cjs$|^crates/spud/src/resident/serve/'; then
+            web_ui=true
+          fi
+          if match '^\.github/workflows/ci\.yml$|^(crates|tools|tests|scripts)/|^docs/(project-map\.json|current\.md|handoff\.md|context-guide\.md)$|^AGENTS\.md$'; then
+            repomap=true
+          fi
+
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "python=$python" >> "$GITHUB_OUTPUT"
+          echo "web_ui=$web_ui" >> "$GITHUB_OUTPUT"
+          echo "repomap=$repomap" >> "$GITHUB_OUTPUT"
+          echo "Selected suites: rust=$rust python=$python web_ui=$web_ui repomap=$repomap"
+
+  hygiene:
+    name: Hygiene & docs
+    runs-on: *linux
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check git whitespace and conflict markers
+        shell: bash
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=HEAD^1
+          if [[ -n "$PR_BASE" ]]; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE" || true
+            base="$PR_BASE"
+          elif [[ "$BEFORE" =~ [1-9a-f] ]]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE" || true
+            base="$BEFORE"
+          fi
+          if git rev-parse --verify --quiet "$base" >/dev/null; then
+            git diff --check "$base" HEAD
+          else
+            git diff-tree --root -r --check HEAD
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Audit tracked sources, secrets and Markdown links
+        run: |
+          python -B scripts/review_source.py
+          python -B scripts/review_source.py --public
+
+      - name: Check generated docs and context rules
+        run: |
+          python -B scripts/project_docs.py --check
+          python -B tests/test_project_context.py
+
   rust-cpu:
     name: Rust (Windows CPU, clippy, tests & notices)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -57,38 +189,19 @@ jobs:
       - name: Run root Python checks (includes Cargo metadata check)
         run: python -B -m unittest discover -s tests -p "test_*.py" -v
 
-  hygiene-and-python:
-    name: Source hygiene & offline Python suites
-    runs-on: &linux ubuntu-latest
+  python-tests:
+    name: Offline Python suites
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: *linux
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The parent commit is the base of a pull request's merge commit.
-          fetch-depth: 2
-
-      - name: Check git whitespace and conflict markers
-        shell: bash
-        env:
-          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
-        run: |
-          # A push can hold several commits, so compare with the previous tip.
-          base=HEAD^1
-          if [[ "$BEFORE" =~ [1-9a-f] ]]; then
-            git fetch --no-tags --depth=1 origin "$BEFORE"
-            base=$BEFORE
-          fi
-          if git rev-parse --verify --quiet "$base" >/dev/null; then
-            git diff --check "$base" HEAD
-          else
-            # The first push of a history-free public snapshot has no parent.
-            git diff-tree --root -r --check HEAD
-          fi
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@v6
-      - name: Audit tracked sources, secrets and Markdown links
-        run: uv run --no-project --python 3.12 python -B scripts/review_source.py
 
       - name: Run offline Python test suites (p0, p1, p3, s2, s8)
         run: |
@@ -100,6 +213,8 @@ jobs:
 
   web-ui:
     name: Browser Chat UI (Playwright)
+    needs: changes
+    if: needs.changes.outputs.web_ui == 'true'
     runs-on: *linux
     timeout-minutes: 15
     steps:
@@ -120,8 +235,11 @@ jobs:
 
       - name: Run browser chat UI regression test
         run: node tests/check_chat_ui.cjs
+
   repomap:
     name: RepoMap
+    needs: changes
+    if: needs.changes.outputs.repomap == 'true'
     runs-on: *linux
     timeout-minutes: 10
     steps:
@@ -150,7 +268,6 @@ jobs:
           if [[ -n "$BASE" ]]; then args+=(--base "$BASE"); fi
           python scripts/repomap_rank.py "${args[@]}" > /dev/null
           python tests/repomap_checks.py
-          python -B tests/test_project_context.py
           python -B scripts/project_docs.py --check "${args[@]}"
           python -B scripts/project_docs.py --report > target/repomap/current.md
           python -B scripts/context.py --ranked --json --tokens 2000 "${args[@]}" > target/repomap/context.json
@@ -170,3 +287,47 @@ jobs:
             target/repomap/context.json
           if-no-files-found: error
           retention-days: 14
+
+  ci-gate:
+    name: CI
+    runs-on: *linux
+    timeout-minutes: 5
+    needs: [changes, hygiene, rust-cpu, python-tests, web-ui, repomap]
+    if: always()
+    steps:
+      - name: Verify required job outcomes
+        shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          HYGIENE: ${{ needs.hygiene.result }}
+          RUST: ${{ needs.rust-cpu.result }}
+          PYTHON: ${{ needs.python-tests.result }}
+          WEB_UI: ${{ needs.web-ui.result }}
+          REPOMAP: ${{ needs.repomap.result }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## CI Summary"
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "| Detect changed paths | \`$CHANGES\` |"
+            echo "| Hygiene & docs | \`$HYGIENE\` |"
+            echo "| Rust (Windows CPU) | \`$RUST\` |"
+            echo "| Offline Python suites | \`$PYTHON\` |"
+            echo "| Browser Chat UI | \`$WEB_UI\` |"
+            echo "| RepoMap | \`$REPOMAP\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$CHANGES" != "success" || "$HYGIENE" != "success" ]]; then
+            echo "::error::Core CI checks failed (changes=$CHANGES, hygiene=$HYGIENE)."
+            exit 1
+          fi
+
+          for pair in "rust-cpu:$RUST" "python-tests:$PYTHON" "web-ui:$WEB_UI" "repomap:$REPOMAP"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::Job $name ended with result '$result'."
+              exit 1
+            fi
+          done

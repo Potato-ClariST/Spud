@@ -16,13 +16,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rust-docs
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           architecture: x64
@@ -44,7 +44,7 @@ jobs:
           .\tests\Test-SpudInstaller.ps1 -Package $msi -ExpectedCommit $env:GITHUB_SHA
           New-Item -ItemType Directory -Path target/assets | Out-Null
           Copy-Item -LiteralPath $zip, "$zip.sha256", "$zip.manifest.json", $msi, "$msi.sha256" -Destination target/assets
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: spud-windows-gfx1201
           path: target/assets/*
@@ -59,10 +59,10 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: spud-windows-gfx1201
           path: assets

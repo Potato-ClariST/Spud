@@ -219,7 +219,7 @@ pub(super) fn router(
                 None=>error(StatusCode::NOT_FOUND,"unknown model"),
             }
         }))
-        .route("/v1/chat/completions",post(read_completion).layer(DefaultBodyLimit::max(if vision {8 << 20} else {request_bytes(context_length)})))
+        .route("/v1/chat/completions",post(read_completion).layer(DefaultBodyLimit::max(if vision {64 << 20} else {request_bytes(context_length)})))
         .layer(middleware::from_fn_with_state((key, trusted), authorize))
         // Only the static shell is public. API routes enforce the access policy.
         .route("/", get(|| async {

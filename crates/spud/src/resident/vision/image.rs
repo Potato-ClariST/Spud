@@ -63,7 +63,7 @@ pub(in crate::resident) fn append_bounded(
 ) -> Result<()> {
     ensure!(
         images.len() < MAX_IMAGES,
-        "at most four images per conversation"
+        "too many images per conversation"
     );
     let src = decode(url)?;
     let (w, h) = bounded_grid(src.width(), src.height(), max_tokens)?;

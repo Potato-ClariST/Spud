@@ -104,7 +104,7 @@ def collect(extra):
 # Public snapshots keep the model test fixtures but leave the private research
 # archive, machine-specific profiles and development timeline in the source repo.
 PUBLIC_GUIDES = {
-    "README.md", "CHANGELOG.md", "DEVELOPMENT.md", "CONTRIBUTING.md", "AGENTS.md",
+    "README.md", "README.zh-HK.md", "CHANGELOG.md", "DEVELOPMENT.md", "CONTRIBUTING.md", "AGENTS.md",
     "SECURITY.md", "THIRD_PARTY.md", "SUPPORT.md", "docs/models.md", "docs/api.md",
     "docs/architecture.md", "docs/benchmarks.md", "docs/troubleshooting.md",
     "docs/configuration.md", "docs/upstream-provenance.md", "docs/current.md",

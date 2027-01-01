@@ -143,7 +143,7 @@ def audit(f):
                           + re.findall(r'(?:more than|over|>)\s*([\d,]+)\s+(?:input\s+)?tokens?', line, re.I)):
                 if int(value.replace(',', '')) != f['long_min']:
                     errors.append(f'{path}:{i} holdout prompt length threshold mismatch')
-    for path in ['README.md', 'DEVELOPMENT.md', 'docs/api.md', 'docs/models.md']:
+    for path in ['README.md', 'README.zh-HK.md', 'DEVELOPMENT.md', 'docs/api.md', 'docs/models.md']:
         for i, line in enumerate(read(path).splitlines(), 1):
             m = re.match(r'^\s*(?:&\s+)?\$?spud(?:\.exe)?\s+([\w-]+)\s+(--.*)', line, re.I)
             if not m:

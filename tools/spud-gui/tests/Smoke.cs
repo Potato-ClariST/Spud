@@ -22,8 +22,20 @@ namespace SpudGui
         internal void DropModels(params string[] files) { OpenFile(FirstModel(files)); }
         internal static bool CheckCatalog()
         {
-            return IsGguf(catalog[0].File) && catalog[0].Side == null && !catalog[0].Preview &&
-                catalog.Count(o => o.File.EndsWith(".spud") && o.Side == PleHash) == 2;
+            return catalog.All(o => IsGguf(o.File) && o.Source != TableSource) &&
+                catalog[0].Quant == null && !catalog[0].Preview &&
+                catalog.Count(o => o.Quant != null && o.Source == QwenSource &&
+                    o.Links.Split('\n').Length == 3 && o.Links.Contains(o.Second + " " + SecondHash) &&
+                    o.Links.EndsWith(o.Table + " " + PleHash) && o.Total == o.Bytes + 33366081728L) == 2;
+        }
+        internal static bool CheckResumedModel(string root)
+        {
+            var offer = catalog.First(o => o.Quant != null);
+            var rest = offer.Links.Split(new[]{Environment.NewLine}, StringSplitOptions.None).Skip(2).ToArray();
+            if (CompletedQwen(rest, root) != null) return false;
+            File.WriteAllBytes(Path.Combine(root, offer.Second), new byte[0]);
+            return CompletedQwen(rest, root) == Path.Combine(root, offer.File) &&
+                CompletedQwen(new[]{"https://example.invalid/" + offer.Table}, root) == null;
         }
         internal bool StartupTrial() { return Args("serve").Contains("--tune-on-start"); }
         internal string[] LaunchArgs(string action) { return Args(action).ToArray(); }
@@ -144,13 +156,20 @@ namespace SpudGui
             Check(Shell.CheckInspectionSchema(),"versioned GGUF capabilities");
             Check(RenderOptions.ProcessRenderMode==System.Windows.Interop.RenderMode.SoftwareOnly,"renderer");
             Check(shell.window.FindName("ChatPage")==null && Label("Heading")=="Dashboard","dashboard");
-            Check(Shell.CheckCatalog(), "default single GGUF and both pinned v2 pairs");
+            Check(Shell.CheckCatalog(), "external GGUF downloads and converted Qwen4 tables");
             Press("QuickLoad");
             Check(Label("Heading")=="Downloads", "first run download shortcut");
             string gguf=Path.Combine(root,"test model.GGUF");
             string pages=Path.Combine(root,"engram.spudple");
             string pack=Path.Combine(root,"paired.spud");
             foreach (var file in new[]{gguf,pages,pack}) File.WriteAllBytes(file,new byte[0]);
+            string qwen = Path.Combine(root,"Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf");
+            string table = Path.Combine(root,"UD-IQ4_XS-Q8.spudple");
+            foreach (var file in new[]{qwen,table}) File.WriteAllBytes(file,new byte[0]);
+            Check(Shell.CheckResumedModel(root), "resume on the table selects the complete GGUF set");
+            shell.DropModels(qwen);
+            Check(Ui<TextBox>("PagedPle").Text == table && shell.LaunchArgs("serve").Contains(table),
+                "external GGUF finds the converted n-gram table");
             shell.DropModels(pages,pack,gguf);
             Check(Label("Heading")=="Models" && Ui<TextBox>("Model").Text==gguf &&
                 !shell.LaunchArgs("serve").Contains("--ple") && shell.StartupTrial(), "GGUF opens directly on Auto");

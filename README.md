@@ -17,10 +17,16 @@ Run a local AI chat or connect your AI apps to a model on Windows. Spud v0.1.0 i
 
 **To quit**, right-click the Spud icon in the Windows system tray and choose **Stop server and exit**. Closing the window leaves a running server and any network sharing active.
 
+## Tested GGUF downloads
+
+Get [Muse IQ3_XXS](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-GGUF/blob/1ad9b8e7827f524ccdcf7db6ebb1155c8909b210/Muse-Glimmer-1.5-30B-IQ3_XXS.gguf) from AtomicChat, [Qwen4 UD-IQ4_XS or UD-Q4_K_XL](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad) from Unsloth, or [NemoChonk Nano IQ2_S](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) from ISTA-DASLab. Other quantizations may work but are untested for this release.
+
+Qwen4 needs both original GGUF parts and a converted Engram n-gram table. See the [exact files for each model](docs/models.md) for the two parts and the Spud v2 table hosted by Potato-ClariST.
+
 ## Help
 
 [Models and Qwen4 companion files](docs/models.md) · [Settings](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Report a problem](SUPPORT.md)
 
-Spud reads supported GGUF weights directly and also opens Spud v2 packs. Qwen4 still uses a Spud v2 `.spudple` file for the Engram n-gram table. Model compatibility depends on the architecture and quantization.
+Spud reads supported GGUF weights directly and also opens existing Spud v2 packs.
 
 [Build from source](DEVELOPMENT.md) · [Security and privacy](SECURITY.md) · [Apache 2.0](LICENSE) · [Third-party notices](THIRD_PARTY.md)

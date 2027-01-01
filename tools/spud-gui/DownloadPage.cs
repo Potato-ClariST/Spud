@@ -229,7 +229,7 @@ namespace SpudGui
                     job.Detail = info.Text;
                     bool here = this.page == "Downloads" && !closing;
                     if (here && openAfter && selected == modelRevision && server == null) {
-                        var next = ModelDownload.NextModel(items,dir);
+                        var next = CompletedQwen(lines,dir) ?? ModelDownload.NextModel(items,dir);
                         if (next != null) SelectModel(next);
                     }
                     if (here) Status(info.Text + (

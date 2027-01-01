@@ -336,6 +336,8 @@ namespace SpudGui
         {
             Go("Home");
             Ui<TextBox>("Model").Text = path;
+            string table = CatalogTable(path);
+            if (table.Length != 0) Ui<TextBox>("PagedPle").Text = table;
             Invalidate();
         }
 

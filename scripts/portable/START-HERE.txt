@@ -33,14 +33,16 @@ Model files
 -----------
 Muse and NemoChonk Nano need no PLE for text chat. Qwen4 opens the main GGUF
 directly and uses a Spud v2 .spudple file for paged Engram weights. Keep it
-beside the GGUF with the same base name, or browse for it in Models.
+with both GGUF parts. Spud Console recognizes the listed table filenames.
+For other names, browse for the table in Models.
 If you only have the raw Q8_0 Engram file, choose Build PLE. Allow about
 20.35 GiB of free space. Keep the new .spudple and .spudple.json together.
 The N-gram option controls prompt lookup and does not supply Engram weights.
 
 Already have a Spud v2 model? Switch the Open model file filter to Spud v2
 packs and select the .spud file. Keep its matching .spudple beside it.
-See models.md for supported models.
+See models.md for links to the tested GGUF files and converted n-gram tables.
+Other quantizations may work but are untested for this release.
 
 Access and optional launchers
 -----------------------------

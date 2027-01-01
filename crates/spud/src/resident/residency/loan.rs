@@ -291,6 +291,16 @@ impl Runtime {
                 let extra = slots(draft.kv, protected_end * draft.row_bytes)
                     .chain(slots(draft.index, protected_end.div_ceil(4) * 512))
                     .chain(slots(draft.workspace, 0));
+                #[cfg(feature = "matrix-trial")]
+                let extra = extra.chain(
+                    self.cache
+                        .basin
+                        .as_ref()
+                        .filter(|_| self.gpu.policy.matrix.stage_cache)
+                        .and_then(|b| b.idle_stage(end - remaining))
+                        .into_iter()
+                        .flat_map(|stage| slots(stage, 0)),
+                );
                 for slot in extra {
                     let owner = (0..LAYERS)
                         .filter(|&i| required[i] == slot.size() && entries[i].len() < max_ways * 2)

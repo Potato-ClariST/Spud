@@ -86,7 +86,13 @@ impl Worker {
             0 => window,
             explicit => explicit,
         };
-        let permanent = if may_move && self.mode == "mtp-2" && window != 0 {
+        let early = self.mode == "mtp-2";
+        #[cfg(feature = "matrix-trial")]
+        let early = early
+            || (self.mode == "mtp-2+adaptive"
+                && self.rt.gpu.policy.matrix.stage_cache
+                && self.rt.gpu.policy.matrix.verify.promotion != 0);
+        let permanent = if may_move && early && window != 0 {
             self.rt
                 .weights
                 .layers

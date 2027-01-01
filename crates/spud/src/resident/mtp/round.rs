@@ -41,6 +41,15 @@ enum Extension {
 // A shorter match is useful evidence for extending, but the next ID is
 // less reliable. Ask the draft to resolve it when both winners are clear.
 fn extend_pair(history: &[u32], pair: &[u32], margins: Option<[u32; 2]>) -> Extension {
+    extend_threshold(history, pair, margins, 3.5)
+}
+
+fn extend_threshold(
+    history: &[u32],
+    pair: &[u32],
+    margins: Option<[u32; 2]>,
+    threshold: f32,
+) -> Extension {
     if pair
         .iter()
         .any(|&id| u64::from(id) >= VOCAB || terminal(id))
@@ -59,7 +68,7 @@ fn extend_pair(history: &[u32], pair: &[u32], margins: Option<[u32; 2]>) -> Exte
         return Extension::Copy(w[7]);
     }
     let next = continuation(history, pair);
-    let threshold = if next.is_some() { 2.0 } else { 3.5 };
+    let threshold = if next.is_some() { 2.0 } else { threshold };
     if let Some(bits) = margins
         && bits
             .map(f32::from_bits)
@@ -98,6 +107,12 @@ fn adaptive_extension_prefers_long_matches_and_requires_two_confident_prediction
     let miss = &history[..2];
     assert_eq!(extend_pair(miss, &pair, gaps), Extension::Predict);
     assert_eq!(extend_pair(miss, &pair, None), Extension::Stop);
+    let moderate = Some([2.0f32.to_bits(); 2]);
+    assert_eq!(extend_pair(miss, &pair, moderate), Extension::Stop);
+    assert_eq!(
+        extend_threshold(miss, &pair, moderate, 2.0),
+        Extension::Predict
+    );
     for weak in [3.49_f32, f32::NAN, f32::INFINITY] {
         for margins in [[weak.to_bits(), strong], [strong, weak.to_bits()]] {
             assert_eq!(extend_pair(miss, &pair, Some(margins)), Extension::Stop);
@@ -230,6 +245,7 @@ impl Mtp {
         let mut from_lookup = false;
         let mut extension = Extension::Stop;
         let scratch = self.short_scratch();
+        let mut third_start = None;
         let repeat = repeated::propose(history, budget, self.copy);
         let mut used_index = false;
         if budget == 1 || repeat.is_some() {
@@ -255,6 +271,10 @@ impl Mtp {
                 && history.len() == pos + 1
                 && let Some((index, table)) = &mut self.indexed
             {
+                #[cfg(feature = "matrix-trial")]
+                if self.copy == Some(CopyMode::Adaptive) {
+                    index.set_core(rt.gpu.policy.matrix.draft_core);
+                }
                 let prepared = index.prepare(&rt.gpu, history, *table)?;
                 self.stats.composition = index.composition.as_ref().map(|c| c.coverage);
                 Some(prepared)
@@ -335,12 +355,18 @@ impl Mtp {
                         self.stats.proposal_reads += 1;
                         inputs[1..3].copy_from_slice(&words[..2]);
                         read = 2;
-                        extension = extend_pair(
-                            history,
-                            &inputs[1..3],
-                            margin.then_some([words[2], words[3]]),
-                        );
+                        let margins = margin.then_some([words[2], words[3]]);
+                        #[cfg(feature = "matrix-trial")]
+                        let lower_gap = margin && rt.gpu.policy.matrix.third20;
+                        #[cfg(not(feature = "matrix-trial"))]
+                        let lower_gap = false;
+                        extension = if lower_gap {
+                            extend_threshold(history, &inputs[1..3], margins, 2.0)
+                        } else {
+                            extend_pair(history, &inputs[1..3], margins)
+                        };
                         if extension == Extension::Predict {
+                            third_start = Some(Instant::now());
                             steps = 3;
                         }
                     }
@@ -355,6 +381,9 @@ impl Mtp {
                     &mut inputs[read + 1..=steps],
                 )?;
                 self.stats.proposal_reads += 1;
+            }
+            if let Some(at) = third_start {
+                self.stats.third_s += at.elapsed().as_secs_f64();
             }
             // Ignore every queued row beyond the first terminal prediction.
             made = chain_len(&inputs[1..=steps]);
@@ -414,6 +443,14 @@ impl Mtp {
         self.stats.verified_rows += n;
         let verify_s = start.elapsed().as_secs_f64();
         self.stats.verify_s += verify_s;
+        if n <= 4 {
+            self.stats.width_counts[n] += 1;
+            self.stats.width_verify_s[n] += verify_s;
+        }
+        if extension == Extension::Predict {
+            self.stats.third_verify_s += verify_s;
+            self.stats.third_mapped += rt.mapped_bytes - mapped_before;
+        }
         if matches!(extension, Extension::Copy(_)) {
             self.stats.copy_verify_s += verify_s;
             self.stats.copy_mapped_bytes += rt.mapped_bytes - mapped_before;
@@ -447,7 +484,7 @@ impl Mtp {
             && let Some(list) = self.draft.shortlist
         {
             let covered = if used_index && let Some((index, _)) = &self.indexed {
-                index.contains(id) || (index.composition.is_none() && list.contains(id))
+                index.covers(id)
             } else {
                 list.contains(id)
             };

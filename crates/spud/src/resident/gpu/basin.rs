@@ -59,6 +59,18 @@ impl Basin {
         );
         Ok(b)
     }
+    #[cfg(feature = "matrix-trial")]
+    pub(in crate::resident) fn idle_stage(&self, pos: usize) -> Option<Span> {
+        // Once past HOT, every ordinary decode window fits in the sparse path.
+        // Forward recalls the loan before the next staged access.
+        (pos >= HOT).then_some(self.stage)
+    }
+
+    #[cfg(feature = "matrix-trial")]
+    pub(in crate::resident) fn needs_stage(&self, pos: usize, n: usize) -> bool {
+        staged(pos, n)
+    }
+
     // Queue the next layer at the start of the preceding delta blocks.
     pub(in crate::resident) fn prefetch(
         &self,
@@ -254,6 +266,16 @@ mod tests {
     fn basin_four_rewind() -> Result<()> {
         let mut g = Gpu::open()?;
         let mut basin = Basin::new(&mut g, 65536)?;
+        #[cfg(feature = "matrix-trial")]
+        let marker = {
+            ensure!(basin.idle_stage(HOT - 1).is_none());
+            ensure!(basin.needs_stage(HOT - 1, WIDTH));
+            ensure!(basin.needs_stage(HOT, WIDTH + 1));
+            ensure!(!basin.needs_stage(HOT, WIDTH));
+            let marker = basin.idle_stage(HOT).unwrap().part(0, 64);
+            marker.upload(&[0x5au8; 64])?;
+            marker
+        };
         let local = g.alloc(LOCAL * ROW)?;
         let ids = g.alloc(4 * 2052 * 4)?;
         let mut shadow = vec![0u8; LOCAL * ROW];
@@ -303,6 +325,12 @@ mod tests {
                 }
             }
             prev = start + 4;
+        }
+        #[cfg(feature = "matrix-trial")]
+        {
+            let mut bytes = [0u8; 64];
+            marker.read(&mut bytes)?;
+            ensure!(bytes == [0x5a; 64]);
         }
         let mut counts = [0u32; 6];
         basin.layers[0].state.read(&mut counts)?;

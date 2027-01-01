@@ -62,9 +62,19 @@ impl Runtime {
                 "invalid verification window"
             );
         }
+        #[cfg(feature = "matrix-trial")]
+        let stage_in_use = self.gpu.policy.matrix.stage_cache
+            && self
+                .cache
+                .basin
+                .as_ref()
+                .is_some_and(|b| b.needs_stage(cursor.pos, n));
+        #[cfg(not(feature = "matrix-trial"))]
+        let stage_in_use = false;
         if self.loan.as_ref().is_some_and(|loan| {
             (n != 1 && !window)
                 || cursor.pos + n > loan.protected_end
+                || stage_in_use
                 || matches!(prediction, Prediction::Prefill(_))
                 || self.route_counts.is_some()
         }) {

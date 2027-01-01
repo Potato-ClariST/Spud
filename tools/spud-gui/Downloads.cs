@@ -188,7 +188,7 @@ namespace SpudGui
                     };
                     request.AllowAutoRedirect = false;
                     request.Timeout = request.ReadWriteTimeout = 60000;
-                    request.UserAgent = "Spud-GUI/0.3";
+                    request.UserAgent = "Spud-GUI/" + typeof(ModelDownload).Assembly.GetName().Version.ToString(3);
                     request.KeepAlive = false;
                     using (token.Register(request.Abort))
                     using (var response = (HttpWebResponse)request.GetResponse())

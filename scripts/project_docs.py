@@ -100,7 +100,8 @@ def commands(text):
         name = re.sub(r'(?<!^)([A-Z])', r'-\1', m[1]).lower()
         # Only infer long options on inline variants. Flattened clap structs
         # need their own schema, so never infer missing flags for those.
-        flags = None
+        # Bare variants have no options. Keep them distinct from flattened structs.
+        flags = [] if m[0].strip() == m[1] + ',' else None
         if m[2] is not None:
             flags = sorted('--'+s.replace('_', '-') for s in re.findall(
                 r'#\[arg\(\s*long\s*[,)](?:[^\]]*)\]\s*(\w+):', m[2]))
@@ -162,13 +163,15 @@ def audit(f):
 
 
 def generate(specs, f):
+    shortcuts = [key for key, flags in f['commands'].items() if flags == []]
     lines = [BANNER, '# Spud development entry points', '',
              'Run ~python -B scripts/context.py "Muse FFN decode" --tokens 3000~ from the repository root. '
              'Add ~--json~ for other AI tools. See the [usage and maintenance guide](context-guide.md).', '',
              '## Current codebase', '',
+             *[f'* Run ~spud {key}~ without additional arguments.' for key in shortcuts],
              f'* [CLI source](../{CLI}) version ~{f["version"]}~. Subcommands below include feature-gated commands; '
              'check ~spud --help~ for a specific binary.',
-             '* ' + ', '.join('~'+key+'~' for key in f['commands']),
+             '* ' + ', '.join('~'+key+'~' for key in f['commands'] if key not in shortcuts),
              '* Model and matrix formats track the working tree. Run ~python -B scripts/project_docs.py --report~ '
              f'for the [operator table](../{CAPS}) and versioned experiment summaries. Uncommitted data is not released.',
              '', '## Testing rules', '',

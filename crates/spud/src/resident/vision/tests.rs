@@ -3,7 +3,7 @@ use super::*;
 #[test]
 #[ignore = "requires native gfx1201"]
 fn muse_position_zero_padding() -> Result<()> {
-    let mut g = Gpu::open()?;
+    let mut g = Gpu::open_dense()?;
     let (w, h, d) = (64usize, 16usize, 1536usize);
     let pos = g.alloc(32 * 32 * d * 4)?;
     let x = g.alloc(w * h * d * 4)?;

@@ -9,6 +9,7 @@ pub(super) struct Worker {
     #[cfg(feature = "dflash-eval")]
     draft: bool,
     lookup: bool,
+    auto_loans: bool,
     gpu_sampling: bool,
     #[cfg(feature = "dflash-eval")]
     shortlist: bool,
@@ -86,6 +87,9 @@ impl Worker {
             projector,
             image_limit: options.vision_max_tokens as usize,
             lookup: l.ngram,
+            auto_loans: l.auto_tile
+                && l.profile.active()
+                && model.spec.family_id == spud_format::families::muse::ID,
             gpu_sampling: options.samples_on_device(),
             #[cfg(feature = "dflash-eval")]
             shortlist: options.dflash_shortlist,
@@ -182,6 +186,10 @@ impl Worker {
             flash,
         );
         #[cfg(feature = "dflash-eval")]
+        if let Some(f) = &self.device.flash {
+            lookup.draft_width(f.guesses, (f.guesses + 1).min(4));
+        }
+        #[cfg(feature = "dflash-eval")]
         if self.shortlist {
             lookup.shortlist = Some(0);
         }
@@ -190,14 +198,33 @@ impl Worker {
         self.device.position = cached;
         self.device.peaks = Default::default();
         let n = prompt.ids.len();
-        let (start, _) = direct::prefill(
-            &mut self.device,
-            &prompt.ids,
-            &mut self.prefix,
-            reuse,
-            reply,
+        let cold = self.auto_loans && reuse && cached == 0;
+        let (start, prompt_tile) = self.device.with_prompt_tile(n, cold, |device| {
+            direct::prefill_prefix(device, &prompt.ids, &mut self.prefix, reuse, reply)
+        })?;
+        let ((decoded, prefill), replicas) = self.device.with_decode_replicas(
+            limit,
+            self.auto_loans && (reuse || flash),
+            |device| {
+                direct::finish_prefill(device, &prompt.ids, reply)?;
+                let prefill = start.elapsed().as_secs_f64();
+                let decoded = direct::Stream {
+                    model: &self.model,
+                    encoder: &self.encoder,
+                    sampling: &job.request.sampling,
+                    gpu_sampling: self.gpu_sampling,
+                    companion: false,
+                    prefill,
+                    start,
+                    input: n - cached,
+                    limit,
+                    thinking: false,
+                    stops,
+                }
+                .run(device, reply, &mut lookup, |_, _| Ok(false))?;
+                Ok((decoded, prefill))
+            },
         )?;
-        let prefill = start.elapsed().as_secs_f64();
         let direct::Decoded {
             p95_ms,
             ids,
@@ -205,24 +232,11 @@ impl Worker {
             rate,
             stopped,
             on_device,
-        } = direct::Stream {
-            model: &self.model,
-            encoder: &self.encoder,
-            sampling: &job.request.sampling,
-            gpu_sampling: self.gpu_sampling,
-            companion: false,
-            prefill,
-            start,
-            input: n - cached,
-            limit,
-            thinking: false,
-            stops,
-        }
-        .run(&mut self.device, reply, &mut lookup, |_, _| Ok(false))?;
+        } = decoded;
         let extra = reply.desktop_request().map(str::to_owned);
         reply.direct_metrics(
             "Dense",
-            json!({"tile":self.device.tile,"gpu_allocated":self.device.allocated(),"prompt":n,"cached":cached,"generated":ids.len(),"ctx":self.context(),
+            json!({"tile":self.device.tile,"prompt_tile":prompt_tile,"replica_layers":replicas,"gpu_allocated":self.device.allocated(),"prompt":n,"cached":cached,"generated":ids.len(),"ctx":self.context(),
             "ttft_s":ttft,"prefill_tps":(n-cached) as f64/prefill,"p95_ms":p95_ms,"decode_tps":rate,"total_s":start.elapsed().as_secs_f64(),
             "gpu_sampling":on_device,"graph_steps":self.device.graph_steps,"tokens_sha256":direct::token_digest(&ids),
             "peaks":self.device.peaks,"speculation":reply.speculation,"lookup":lookup,"kv_k":"q8","kv_v":"q8"})

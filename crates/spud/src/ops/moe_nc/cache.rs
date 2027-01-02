@@ -337,6 +337,13 @@ impl ExpertTable {
         let Some(c) = &mut self.cache else {
             return Ok(false);
         };
+        // The demand kernel snapshots both backing addresses and residency
+        // at warm-up. A host replacement would invalidate that snapshot and
+        // may cause eviction to restore a pointer to a different expert.
+        #[cfg(feature = "matrix-trial")]
+        if c.loan.as_ref().is_some_and(|loan| loan.active()) {
+            return Ok(false);
+        }
         let choice = if frequent {
             c.slots.frequent(ids, step)
         } else {

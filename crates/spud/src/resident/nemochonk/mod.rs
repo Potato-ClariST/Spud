@@ -164,6 +164,8 @@ pub(crate) struct Runtime {
     pub(in crate::resident) flash: Option<super::dflash::direct::Flash>,
     versions: usize,
     pub borrowed: usize,
+    /// First KV row that may be reused for expert replicas this turn.
+    pub(super) loan_end: Option<usize>,
     pub online: usize,
     record: Vec<u32>,
     work: Scratch,
@@ -308,6 +310,14 @@ impl Runtime {
             shared_up,
             pack_work
         );
+        // The target and index banks have identical lifetimes. Neither
+        // pending rows nor recurrent state are loaned. Keep the entire
+        // requested reply and its speculative lookahead addressable.
+        if let Some(end) = self.loan_end.filter(|&end| end >= self.position) {
+            for &bank in &self.commits {
+                pool.lend_tail(bank, end);
+            }
+        }
         let trunk = self.trunk();
         for round in 0..self.spec.num_experts() {
             let start = self.borrowed;
@@ -374,6 +384,7 @@ impl Runtime {
     }
 
     pub fn reset_state(&mut self) -> Result<()> {
+        self.loan_end = None;
         self.recall()?;
         for layer in &mut self.layers {
             if let Some(cache) = layer.expert_table.as_mut().and_then(|t| t.cache.as_mut()) {
@@ -415,6 +426,7 @@ impl Runtime {
     }
 
     pub fn restore(&mut self, position: usize) -> Result<()> {
+        self.loan_end = None;
         self.gpu.images.clear();
         self.recall()?;
         self.gpu.sync()?;

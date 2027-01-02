@@ -149,6 +149,7 @@ impl Runtime {
             flash,
             versions,
             borrowed: 0,
+            loan_end: None,
             online: 0,
             record: vec![0; work.topk_err.size() / 4],
             work,

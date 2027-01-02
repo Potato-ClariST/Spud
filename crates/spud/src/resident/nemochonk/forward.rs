@@ -91,7 +91,12 @@ impl Runtime {
         mut cancel: impl FnMut() -> bool,
     ) -> Result<()> {
         let rows = ids.len();
-        if rows > 5 || rows > 1 && !verify {
+        if rows > 5
+            || rows > 1 && !verify
+            || self
+                .loan_end
+                .is_some_and(|end| self.position.saturating_add(rows) > end)
+        {
             self.recall()?;
         }
         ensure!(outputs <= rows && (!verify || rows <= self.versions));

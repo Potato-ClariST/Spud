@@ -79,6 +79,31 @@ impl Store {
         (c, extra)
     }
 
+    /// Temporary staging for a wider cold prompt. The original table and
+    /// pending buffers remain intact, including on cancellation.
+    pub fn prompt_view(
+        &self,
+        tile: usize,
+        mut take: impl FnMut(usize) -> Option<Span>,
+    ) -> Option<Self> {
+        if self.suffix.is_some() {
+            return None;
+        }
+        let mut layers = self.layers.clone();
+        for layer in &mut layers {
+            layer.pending = take(layer.bytes.checked_mul(tile)?)?;
+        }
+        Some(Self {
+            layers,
+            suffix: None,
+        })
+    }
+
+    pub fn bind(&self, table: Span) -> Result<()> {
+        ensure!(self.suffix.is_none());
+        descriptors(table, &self.layers)
+    }
+
     /// Keep the host journal in exactly the original per-layer byte order.
     pub fn visit(
         &self,

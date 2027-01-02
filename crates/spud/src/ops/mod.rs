@@ -20,6 +20,7 @@ pub(in crate::resident) mod pages;
 pub(in crate::resident) mod rope;
 pub(in crate::resident) mod sample;
 pub(in crate::resident) mod sparse;
+pub(in crate::resident) mod workspace;
 // Public foundation for routed transformer graphs. Qwen4 retains its fused worker.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(in crate::resident) mod moe;

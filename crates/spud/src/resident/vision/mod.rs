@@ -37,7 +37,9 @@ impl Device {
 
 const D: usize = 1152;
 const H: usize = 72;
-const MAX_TOKENS: usize = 256;
+pub(super) const FULL_HD: usize = usize::MAX - 1;
+pub(super) const QWEN_NATIVE: usize = 16384;
+pub(super) const NATIVE: usize = usize::MAX;
 const PATCH: usize = 16;
 
 pub(super) fn supported(pack: &dyn spud_reference::WeightSource) -> bool {

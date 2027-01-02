@@ -58,7 +58,7 @@ __device__ inline U py(U i,U w) {return i/4/w*2+(i/2)%2;}
 
 KERNEL void vision_position(float *x,const float *pos,U w,U h) {
     if (!w || !h) return;
-    U i=blockIdx.y, j=blockIdx.x*128+threadIdx.x;
+    U i=blockIdx.x/(D/128), j=blockIdx.x%(D/128)*128+threadIdx.x;
     float u=47.f*px(i,w)/(2*w-1), v=47.f*py(i,w)/(2*h-1);
     U l=U(u), t=U(v), r=min(l+1,47u), b=min(t+1,47u);
     float dx=u-l, dy=v-t;
@@ -99,8 +99,31 @@ KERNEL void vision_rope(float *qkv,U w) {
     }
 }
 
-// One block per query and head. Keep a single score row in shared
-// memory, bounded by the 256 merged tokens allowed in an image.
+// Large images use one wave per query and head. Maintain the exact global
+// softmax incrementally instead of materializing an N by N score matrix.
+// Dispatch a bounded group of queries per launch for cancellation.
+KERNEL void vision_attention_long(const float *qkv,float *out,U n,U first) {
+    U i=first+blockIdx.x/16, head=blockIdx.x%16, lane=threadIdx.x;
+    const float *q=qkv+i*3*D+head*H;
+    float peak=-INFINITY, mass=0.f, acc[3]={};
+    for(U j=0;j<n;++j){
+        const float *k=qkv+j*3*D+D+head*H;
+        float dot=q[lane]*k[lane]+q[lane+32]*k[lane+32];
+        if(lane<8)dot+=q[lane+64]*k[lane+64];
+        float score=wave_sum(dot)*rsqrtf(float(H));
+        float next=fmaxf(peak,score), scale=expf(peak-next), p=expf(score-next);
+        #pragma unroll
+        for(U a=0;a<3;++a)if(lane+32*a<H)
+            acc[a]=fmaf(p,k[D+lane+32*a],acc[a]*scale);
+        mass=mass*scale+p;
+        peak=next;
+    }
+    #pragma unroll
+    for(U a=0;a<3;++a)if(lane+32*a<H)
+        out[i*D+head*H+lane+32*a]=acc[a]/mass;
+}
+
+// Keep the shared score row fast path for up to 256 merged tokens.
 KERNEL void vision_attention(const float *qkv,float *out,U n) {
     if (!n || n > 1024 || blockIdx.y >= n) return;
     __shared__ float scores[1024], peaks[8];

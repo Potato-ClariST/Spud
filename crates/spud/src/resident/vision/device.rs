@@ -143,7 +143,7 @@ pub(super) fn encode(
 ) -> Result<()> {
     let n = image.w * image.h * 4;
     ensure!(
-        n <= 1024 && n > 0 && scratch.size() >= required(pack, n),
+        n <= 4 * QWEN_NATIVE && n > 0 && scratch.size() >= required(pack, n),
         "insufficient vision workspace"
     );
     let x = scratch.floats(0, n * D);
@@ -191,11 +191,10 @@ pub(super) fn encode(
         0u32
     );
     weights.upload(&read(pack, "v.position_embd.weight")?)?;
-    grid!(
+    launch!(
         gpu,
         c"vision_position",
-        D / 128,
-        n,
+        n * (D / 128),
         128,
         x,
         weights,
@@ -209,7 +208,23 @@ pub(super) fn encode(
         op.norm(&name("ln1"), x, a)?;
         op.linear(&name("attn_qkv"), a, b, n, false, false)?;
         launch!(gpu, c"vision_rope", n, 64, b, image.w as u32);
-        grid!(gpu, c"vision_attention", 16, n, 256, b, a, n as u32);
+        if n <= 1024 {
+            grid!(gpu, c"vision_attention", 16, n, 256, b, a, n as u32);
+        } else {
+            for first in (0..n).step_by(256) {
+                poll()?;
+                launch!(
+                    gpu,
+                    c"vision_attention_long",
+                    16 * (n - first).min(256),
+                    32,
+                    b,
+                    a,
+                    n as u32,
+                    first as u32
+                );
+            }
+        }
         op.linear(&name("attn_out"), a, x, n, true, false)?;
         op.norm(&name("ln2"), x, a)?;
         op.linear(&name("ffn_up"), a, b, n, false, true)?;

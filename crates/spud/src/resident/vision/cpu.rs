@@ -73,7 +73,7 @@ impl Image {
                 }
             }
         });
-        // Split by head so temporary attention storage is bounded by 16*n*n.
+        // Keep at most 32 query rows of scores per active head.
         let heads: Vec<_> = (0..16)
             .into_par_iter()
             .map(|h| {
@@ -88,19 +88,23 @@ impl Image {
                         .collect::<Vec<f32>>()
                 };
                 let (q, k, v) = (slice(0usize), slice(1), slice(2));
-                let mut scores = product(&q, &k, H, true);
-                for row in scores.chunks_exact_mut(n) {
-                    let peak = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-                    let mut sum = 0.;
-                    for a in row.iter_mut() {
-                        *a = ((*a - peak) / (H as f32).sqrt()).exp();
-                        sum += *a;
+                let mut result = Vec::with_capacity(n * H);
+                for chunk in q.chunks(32 * H) {
+                    let mut scores = product(chunk, &k, H, true);
+                    for row in scores.chunks_exact_mut(n) {
+                        let peak = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                        let mut sum = 0.;
+                        for a in row.iter_mut() {
+                            *a = ((*a - peak) / (H as f32).sqrt()).exp();
+                            sum += *a;
+                        }
+                        for a in row {
+                            *a /= sum;
+                        }
                     }
-                    for a in row {
-                        *a /= sum;
-                    }
+                    result.extend(product(&scores, &v, n, false));
                 }
-                product(&scores, &v, n, false)
+                result
             })
             .collect();
         let mut out = vec![0.; n * D];

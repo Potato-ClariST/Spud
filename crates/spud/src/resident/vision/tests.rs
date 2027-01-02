@@ -2,6 +2,43 @@ use super::*;
 
 #[test]
 #[ignore = "requires native gfx1201"]
+fn long_vision_attention_global() -> Result<()> {
+    let mut gpu = Gpu::open()?;
+    let n = 1032usize;
+    let mut values = vec![0f32; n * 3 * D];
+    // Query the last block. Include a large score at the opposite boundary.
+    for j in 0..n {
+        for h in 0..16 {
+            let i = j * 3 * D + h * H;
+            values[i] = 1.;
+            values[i + D] = if j == 0 { 8. * (H as f32).sqrt() } else { 0. };
+            values[i + 2 * D..i + 2 * D + H].fill(if j == 0 { 1. } else { 0. });
+        }
+    }
+    let qkv = gpu.alloc(values.len() * 4)?;
+    let out = gpu.alloc(n * D * 4)?;
+    qkv.upload(&values)?;
+    let first = 1024usize;
+    gpu.launch(
+        c"vision_attention_long",
+        16 * (n - first),
+        32,
+        &mut [
+            qkv.into(),
+            out.into(),
+            (n as u32).into(),
+            (first as u32).into(),
+        ],
+    )?;
+    let mut actual = vec![0f32; (n - first) * D];
+    out.floats(first * D, actual.len()).read(&mut actual)?;
+    let expected = 8f32.exp() / (8f32.exp() + (n - 1) as f32);
+    assert!(actual.iter().all(|x| (x - expected).abs() < 0.0001));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires native gfx1201"]
 fn muse_position_zero_padding() -> Result<()> {
     let mut g = Gpu::open_dense()?;
     let (w, h, d) = (64usize, 16usize, 1536usize);
@@ -210,10 +247,21 @@ fn cached_backend_and_uncached_workspace() {
 #[test]
 fn bounds_and_grid() {
     assert_eq!(bounded_grid(1024, 1024, 64).unwrap(), (8, 8));
-    assert!(bounded_grid(1024, 1024, 257).is_err());
+    assert!(bounded_grid(1024, 1024, 16385).is_err());
     assert!(bounded_grid(1024, 1024, 0).is_err());
     assert_eq!(grid_size(320, 128).unwrap(), (10, 4));
-    assert_eq!(grid_size(1024, 1024).unwrap(), (16, 16));
+    assert_eq!(grid_size(1024, 1024).unwrap(), (32, 32));
+    assert_eq!(grid_size(3840, 2160).unwrap(), (60, 34));
+    assert_eq!(grid_size(2160, 3840).unwrap(), (34, 60));
+    assert_eq!(bounded_grid(3840, 2160, NATIVE).unwrap(), (120, 68));
+    assert_eq!(external::grid(3840, 2160, FULL_HD, true).unwrap(), (69, 39));
+    assert_eq!(external::grid(3840, 2160, NATIVE, true).unwrap(), (85, 48));
+    assert_eq!(
+        external::grid(1920, 1080, FULL_HD, false).unwrap(),
+        (55, 31)
+    );
+    assert_eq!(external::grid(2048, 2048, NATIVE, false).unwrap(), (55, 55));
+    assert_eq!(bounded_grid(1024, 1024, 256).unwrap(), (16, 16));
     assert_eq!(grid_size(1, 1).unwrap(), (3, 3));
     assert!(grid_size(8192, 8192).is_err());
     assert!(grid_size(1, 100).is_err());

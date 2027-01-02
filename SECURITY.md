@@ -2,6 +2,8 @@
 
 ## Running Spud
 
+On startup, Spud Console and interactive CLI commands check public release metadata at `api.github.com` over HTTPS. The request uses a fixed user agent and sends no model paths, prompts or API keys. To disable checks before the first launch, set `SPUD_NO_UPDATE_CHECK=1` or run `spud updates --channel off`. See [release channels](docs/configuration.md#release-channels).
+
 The browser launcher listens on loopback by default at `http://127.0.0.1:14938`. Direct `spud serve` uses port 8081 by default. A local process can call a key-free endpoint. Keep local-only access on shared or untrusted networks.
 
 The `--trust-tailscale` exception checks the RFC 6598 shared address range `100.64.0.0/10`. Carrier-grade NAT also uses this range. An address alone cannot establish tailnet membership. On shared tailnets, leave this option off and require a bearer key.

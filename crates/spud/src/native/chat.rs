@@ -51,16 +51,17 @@ pub struct Options {
 fn context(s: &str) -> Result<u64, &'static str> {
     match s.to_ascii_uppercase().as_str() {
         "64K" | "65536" => Ok(65536),
+        "128K" | "131072" => Ok(131072),
         "256K" | "262144" => Ok(262144),
         "512K" | "524288" => Ok(524288),
         "1M" | "1048576" => Ok(1048576),
-        _ => Err("choose 64K, 256K, 512K or 1M"),
+        _ => Err("choose 64K, 128K, 256K, 512K or 1M"),
     }
 }
 mod gguf;
 mod picker;
 mod server;
-use picker::picker;
+pub(super) use picker::picker;
 fn existing(port: u16) -> Result<bool> {
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     match std::net::TcpListener::bind(addr) {
@@ -404,7 +405,8 @@ pub fn run(args: Options) -> Result<()> {
         .ctx
         .or_else(|| {
             saved["ctx"].as_u64().filter(|n| {
-                saved["model"] == json!(model) && matches!(n, 65536 | 262144 | 524288 | 1048576)
+                saved["model"] == json!(model)
+                    && matches!(n, 65536 | 131072 | 262144 | 524288 | 1048576)
             })
         })
         .unwrap_or(262144);

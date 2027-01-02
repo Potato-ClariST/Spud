@@ -33,7 +33,19 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 > [!NOTE]
 > **退出 Spud：** 直接關閉主視窗不會停止推理伺服器，已啟用的網絡分享亦會保持運作。如要釋放記憶體，請在總覽按 **停止**；如要完全結束程式，請在 Windows 系統匣的 Spud 圖示上按右鍵並選擇 **停止伺服器並退出**。
 
+### 從終端機啟動
+
+在終端機執行 HIP 版 `spud.exe` 或輸入 `spud menu`，用數字選擇瀏覽器聊天或本機 API 伺服器、相容的 GPU、模型、上下文長度（64K、128K、256K、512K 或 1M）及連接埠。按 Enter 接受預設值，輸入 0 退出。實際可用的上下文長度取決於模型及可用記憶體。
+
+選單會列出上次聊天使用的模型，並搜尋目前目錄、程式所在目錄及兩者下的 `model` 和 `models` 子目錄。可用 **Browse** 選取其他位置的 GGUF 或 Spud 模型。請將所需的 PLE 檔放在模型旁邊。以 GGUF 啟動本機 API 時，可另行選擇 Muse 或 Nano 的視覺投影檔，以及 Nano 的 MTP 檔。預設不載入這些額外檔案。原有指令及重新導向輸入輸出的用法維持不變。
+
 ---
+
+## 檢查更新
+
+Spud 控制台和互動式 CLI 啟動時會自動查詢 GitHub Releases，預設為 **只限正式版**。在 **伺服器設定 → 啟動時檢查更新** 選擇 **正式版及 Beta**，即可同時接收預發佈版通知。選擇 **關閉** 會停用兩邊的更新檢查。按下更新提示可前往 GitHub 查看版本詳情，Spud 不會自動安裝更新。
+
+CLI 可用 `spud updates --channel beta`、`spud updates --channel stable` 或 `spud updates --channel off` 更改設定。執行 `spud updates` 可[立即檢查](docs/configuration.md#release-channels)。
 
 ## 支援模型
 

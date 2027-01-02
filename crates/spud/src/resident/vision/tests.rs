@@ -274,3 +274,20 @@ fn compare(name: &str, output: &[f32], reference: &[u8]) {
     eprintln!("{name} cosine {cosine:.6}, relative L2 {relative:.6}");
     assert!(cosine > 0.99 && relative < 0.15);
 }
+
+#[test]
+fn many_images_share_a_budget_and_fail_before_mutating_the_prompt() -> Result<()> {
+    let url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    let (mut images, mut ids) = (vec![], vec![]);
+    let mut budget = Budget::new(65 * 11);
+    for _ in 0..65 {
+        append_bounded(&mut images, url, &mut ids, 256, &mut budget)?;
+    }
+    assert!(append_bounded(&mut images, url, &mut ids, 256, &mut budget).is_err());
+    assert_eq!((images.len(), ids.len()), (65, 65 * 11));
+    let mut budget = Budget::new(usize::MAX);
+    budget.reserve(0, 1, crate::plan::VISION_HOST as usize)?;
+    assert!(append_bounded(&mut images, url, &mut ids, 256, &mut budget).is_err());
+    assert_eq!((images.len(), ids.len()), (65, 65 * 11));
+    Ok(())
+}

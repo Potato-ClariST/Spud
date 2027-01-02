@@ -173,7 +173,7 @@
     <Border Background="{DynamicResource Rail}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Padding="12,20">
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="14,0,0,2">
-          <TextBlock Text="Spud   /   v0.1.1" FontWeight="SemiBold"/>
+          <TextBlock x:Name="InstalledVersion" FontWeight="SemiBold"/>
           <TextBlock Text="Windows    ·    x64" Margin="0,4,0,0" Style="{StaticResource Muted}" FontSize="12"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
@@ -222,6 +222,10 @@
         </StackPanel>
         <TextBlock x:Name="Heading" FontSize="26" FontWeight="SemiBold"/>
       </DockPanel>
+      <Button DockPanel.Dock="Top" x:Name="OpenRelease" Visibility="Collapsed" Margin="0,0,0,12"
+              Background="{DynamicResource Active}" HorizontalContentAlignment="Left">
+        <TextBlock x:Name="ReleaseLabel" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+      </Button>
       <StackPanel DockPanel.Dock="Bottom">
         <ProgressBar x:Name="Busy" Visibility="Collapsed" Height="3"/>
         <DockPanel Margin="0,6,0,0">
@@ -440,6 +444,21 @@
                 <TextBlock Text="{DynamicResource UI.Appearance}" VerticalAlignment="Center" FontWeight="SemiBold"/>
               </DockPanel>
               <Border Height="1" Background="{DynamicResource Line}" Margin="0,18"/>
+              <DockPanel>
+                <ComboBox x:Name="UpdateChannel" AutomationProperties.Name="{DynamicResource UI.Updates}" DockPanel.Dock="Right" Width="188">
+                  <ComboBoxItem Content="{DynamicResource UI.Stable}"/>
+                  <ComboBoxItem Content="{DynamicResource UI.Beta}"/>
+                  <ComboBoxItem Content="{DynamicResource UI.Off}"/>
+                </ComboBox>
+                <StackPanel Margin="0,0,12,0">
+                  <TextBlock Text="{DynamicResource UI.Updates}" FontWeight="SemiBold"/>
+                  <TextBlock Text="{DynamicResource UI.UpdateHint}" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <DockPanel Margin="0,12,0,0">
+                <Button x:Name="CheckUpdates" Content="{DynamicResource UI.CheckUpdates}" DockPanel.Dock="Right"/>
+                <TextBlock x:Name="UpdateStatus" Style="{StaticResource Muted}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+              </DockPanel>
             </StackPanel>
           </Border>
         </StackPanel>

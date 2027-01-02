@@ -71,9 +71,11 @@ pub fn queue(g: &Gpu, logits: Span, work: Span, id: Span, params: Draw) -> Resul
     #[cfg(feature = "matrix-trial")]
     let (kernel, blocks) = {
         let parts = n.div_ceil(2048);
-        if (g.policy.decode.sample || g.policy.matrix.sample)
+        // A single partition also keeps short masked rows intact. The
+        // strided fallback retires winners in the disposable logits.
+        if (parts == 1
+            || ((g.policy.decode.sample || g.policy.matrix.sample) && (16..=128).contains(&parts)))
             && (2..=20).contains(&k)
-            && (16..=128).contains(&parts)
             && work.size() >= 8 * parts * k
         {
             (c"op_top_decode", parts)
@@ -120,6 +122,67 @@ pub fn queue(g: &Gpu, logits: Span, work: Span, id: Span, params: Draw) -> Resul
         minimum.to_bits(),
         uniform.to_bits()
     );
+    Ok(())
+}
+
+/// Queue the entire verification window without advancing the sampler.
+/// Each draw already belongs to an absolute output position. Mixed draw
+/// settings and small scratch buffers retain the per-row path.
+pub fn verify(g: &Gpu, logits: Span, work: Span, ids: Span, draws: &[Draw]) -> Result<()> {
+    let rows = draws.len();
+    ensure!((1..=9).contains(&rows) && logits.size().is_multiple_of(rows * 4));
+    let width = logits.size() / (rows * 4);
+    let scores = Scores::new(logits, rows, width)?;
+    let p = draws[0];
+    let same = draws
+        .iter()
+        .all(|d| d.temp == p.temp && d.top == p.top && d.mass == p.mass && d.minimum == p.minimum);
+    ensure!(ids.size() >= rows * 4);
+    if same && rows > 1 && width <= 262144 && cfg!(feature = "matrix-trial") {
+        #[cfg(feature = "matrix-trial")]
+        if p.top == 1
+            && p.temp == 1.
+            && width.is_multiple_of(4)
+            && work.size() >= scores.bytes_for(width.div_ceil(1024), 1)
+            && u64::from(work).is_multiple_of(8)
+        {
+            let parts = width.div_ceil(1024);
+            let mut uniforms = [0.; 9];
+            for (u, draw) in uniforms.iter_mut().zip(draws) {
+                *u = draw.uniform;
+            }
+            scores.draw(p, ids, &uniforms)?;
+            grid!(
+                g,
+                c"dec_greedy_top",
+                parts,
+                rows,
+                256,
+                logits,
+                work,
+                width as u32
+            );
+            launch!(g, c"dec_greedy_id", rows, 256, work, ids, parts as u32);
+            return Ok(());
+        }
+        if rows <= 8 && p.top <= 20 && work.size() >= scores.bytes_for(width.div_ceil(2048), p.top)
+        {
+            let mut uniforms = [0.; 8];
+            for (u, draw) in uniforms.iter_mut().zip(draws) {
+                *u = draw.uniform;
+            }
+            return draw_rows::<true>(g, logits, work, ids, rows, p, uniforms);
+        }
+    }
+    for (i, &d) in draws.iter().enumerate() {
+        queue(
+            g,
+            logits.floats(i * width, width),
+            work,
+            ids.floats(i, 1),
+            d,
+        )?;
+    }
     Ok(())
 }
 
@@ -174,6 +237,20 @@ pub(crate) fn queue_rows(
     params: Draw,
     uniforms: [f32; 8],
 ) -> Result<()> {
+    draw_rows::<false>(g, logits, work, ids, rows, params, uniforms)
+}
+
+// Direct targets permit -inf masks. The original Qwen4 verifier
+// deliberately rejects nonfinite inputs, so keep its validation policy.
+fn draw_rows<const MASKED: bool>(
+    g: &Gpu,
+    logits: Span,
+    work: Span,
+    ids: Span,
+    rows: usize,
+    params: Draw,
+    uniforms: [f32; 8],
+) -> Result<()> {
     ensure!((1..=8).contains(&rows) && logits.size().is_multiple_of(rows * 4));
     let n = logits.size() / (rows * 4);
     let blocks = n.div_ceil(2048);
@@ -182,7 +259,11 @@ pub(crate) fn queue_rows(
     ensure!((1..=128).contains(&blocks) && work.size() >= scores.bytes_for(blocks, k));
     grid!(
         g,
-        c"op_top_rows",
+        if MASKED {
+            c"op_top_decode"
+        } else {
+            c"op_top_rows"
+        },
         blocks,
         rows,
         256,

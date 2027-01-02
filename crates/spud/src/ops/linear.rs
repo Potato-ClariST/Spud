@@ -26,7 +26,9 @@ fn layout(g: &Gpu, m: Matrix, rows: usize) -> Result<u32> {
     // Packing is part of the producer's precision contract. In particular
     // a floating-point router can consume a rounded FP16 prompt operand.
     // Select a schedule only after deciding which operand to produce.
-    operand_layout(g.policy.prompt16, m, rows)
+    // Verification must keep the single-token Q8_1 rounding and wave
+    // reduction even when the window reaches the MMQ prompt threshold.
+    operand_layout(g.policy.prompt16, m, if g.verifying { 1 } else { rows })
 }
 fn operand_layout(prompt16: bool, m: Matrix, rows: usize) -> Result<u32> {
     let kind = m.kind()?;

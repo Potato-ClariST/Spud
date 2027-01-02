@@ -76,7 +76,7 @@ pub(super) fn run(
         saved["ctx"].as_u64().filter(|n| {
             args.model.is_none()
                 && saved["model"] == json!(model)
-                && matches!(n, 65536 | 262144 | 524288 | 1048576)
+                && matches!(n, 65536 | 131072 | 262144 | 524288 | 1048576)
         })
     });
     let config = json!({"model":model,"ple":ple,"ctx":ctx});

@@ -8,7 +8,7 @@ async function check(browser) {
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
   const errors = [], requests = [];
-  let capacity = 262144;
+  let capacity = 262144, vision = false;
   page.on('pageerror', err => { errors.push(err); console.error(err); });
   const answer = '## Greeting\n**Hello** 香港\n\n```js\nlet x = 42;\n```\n<img src=x onerror=alert(1)>';
   let finishSlow;
@@ -18,7 +18,7 @@ async function check(browser) {
     if (url.pathname === '/health') return route.fulfill({json:{
       active:1, queued:1, active_stage:'first_token', progress_age_ms:21000
     }});
-    if (url.pathname === '/v1/models') return route.fulfill({json:{data:[{id:'spud',context_length:capacity}]}});
+    if (url.pathname === '/v1/models') return route.fulfill({json:{max_request_bytes:1048576,data:[{id:'spud',vision,context_length:capacity}]}});
     if (url.pathname === '/v1/chat/completions') {
       const body = route.request().postDataJSON();
       requests.push(body);
@@ -152,6 +152,19 @@ async function check(browser) {
   finishSlow();
   await page.waitForSelector('#reset:enabled',{state:'attached'});
   assert.ok(!(await page.innerText('#log')).includes('No progress'));
+  assert.deepEqual(errors,[]);
+  vision = true;
+  await page.reload();
+  await page.waitForSelector('#message:enabled');
+  await click('#new');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await page.setInputFiles('#files', Array.from({length:65}, (_,i) =>
+    ({name:i+'.png', mimeType:'image/png', buffer:png})));
+  await page.waitForFunction(() => document.querySelectorAll('#attachments img').length === 65);
+  await ask('Count images');
+  assert.equal(requests.at(-1).messages.at(-1).content.filter(p => p.type === 'image_url').length,65);
+  await page.setInputFiles('#files', {name:'large.png', mimeType:'image/png', buffer:Buffer.alloc(800000)});
+  await page.getByText(/Images exceed the request limit of 1 MiB/).waitFor();
   assert.deepEqual(errors,[]);
   console.log('Chat UI passed');
 }

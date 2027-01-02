@@ -69,9 +69,19 @@ impl Worker {
         &mut self,
         request: &mut Completion,
     ) -> Result<(Prompt, usize, Vec<String>)> {
+        self.prepare_until(request, || false)
+    }
+
+    fn prepare_until(
+        &mut self,
+        request: &mut Completion,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<(Prompt, usize, Vec<String>)> {
+        let mut budget = request.image_budget(self.rt.cache.ctx);
         let stops = request.validate(&self.model)?;
         let mut images = vec![];
         let mut prompt = self.encoder.encode_with(&mut request.chat, |url, ids| {
+            ensure!(!cancelled(), "cancelled during image preparation");
             ensure!(
                 self.supports_images(),
                 "image input requires a pack converted with --mmproj mmproj-BF16.gguf and DFlash2 disabled"
@@ -80,7 +90,7 @@ impl Worker {
                 hip::readings()?.host_free.saturating_sub(self.headroom) >= plan::VISION_HOST,
                 crate::resident::run::MemoryPressure::Host
             );
-            crate::resident::vision::append_bounded(&mut images, url, ids,self.vision_max_tokens)
+            crate::resident::vision::append_bounded(&mut images, url, ids, self.vision_max_tokens, &mut budget)
         })?;
         if images.is_empty()
             && let Some(prefix) = &self.prefix
@@ -140,7 +150,7 @@ impl Worker {
         self.switch_workspace(reply.workspace());
         let start = Instant::now();
         let queue_s = start.duration_since(queued_at).as_secs_f64();
-        let (prompt, limit, stops) = match self.prepare(&mut request) {
+        let (prompt, limit, stops) = match self.prepare_until(&mut request, || reply.closed()) {
             Ok(ready) => ready,
             Err(e) => {
                 dense::report_error(&reply, e, true);

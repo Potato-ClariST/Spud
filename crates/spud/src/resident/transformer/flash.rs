@@ -68,7 +68,7 @@ impl Source {
         );
         ensure!(
             limits.prefill_chunk >= 3,
-            "the Muse draft verifies up to three rows"
+            "the Muse draft needs at least three rows"
         );
         limits.draft_gpu = self.0.bytes as u64;
         Ok(())
@@ -85,12 +85,6 @@ impl Runtime {
         let g = &mut self.gpu;
         let bytes = src.0.bytes;
         let flash = src.0.load(g)?;
-        let rows = (flash.guesses + 1).min(4);
-        let sizes = crate::plan::transformer::verification_buffers(&self.spec, rows)?;
-        ensure!(
-            self.tile >= rows && self.work.partial.size() >= sizes[9],
-            "increase the prompt tile for this DFlash2 verification width"
-        );
         self.peaks.update(&guard(self.headroom)?);
         eprintln!(
             "Muse DFlash2 taps {:?}, {} GPU bytes, {} total",
@@ -101,6 +95,17 @@ impl Runtime {
         self.flash = Some(flash);
         Ok(())
     }
+    /// Compact scratch reserves a full set of attention partitions per
+    /// verification row. The normal prompt allocation can have fewer.
+    pub(in crate::resident) fn verification_width(&self, guesses: usize) -> usize {
+        let cap = if self.work.verification_logits.is_some() {
+            self.tile
+        } else {
+            (self.tile / 128).max(3)
+        };
+        (guesses + 1).min(cap)
+    }
+
     pub(in crate::resident) fn propose(
         &self,
         anchor: u32,

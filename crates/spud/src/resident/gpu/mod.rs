@@ -139,6 +139,7 @@ pub struct KernelPolicy {
 }
 pub struct Gpu {
     capture: std::cell::Cell<Handle>,
+    pub verifying: bool,
     pub packed_iq: std::collections::HashSet<u64>,
     #[cfg(test)]
     trace: RefCell<Option<tape::Trace>>,
@@ -249,6 +250,7 @@ impl Gpu {
             dynamic_pool: None,
             bytes: 0,
             quant: None,
+            verifying: false,
             window: None,
         })
     }

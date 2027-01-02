@@ -74,6 +74,8 @@ unsafe extern "system" {
 unsafe extern "C" {
     fn spud_build_hip_version() -> i32;
     fn hipRuntimeGetVersion(version: *mut i32) -> i32;
+    fn hipGetDeviceCount(count: *mut i32) -> i32;
+    fn spud_device_info(ordinal: i32, raw: *mut Raw) -> i32;
     fn spud_readings(raw: *mut Raw, requested: i32) -> i32;
     fn spud_open(
         b: *mut Device,
@@ -192,7 +194,7 @@ pub fn readings() -> Result<Readings> {
     Ok(r)
 }
 
-pub fn probe() -> Result<Readings> {
+fn runtime_version() -> Result<i32> {
     static RUNTIME: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
     static INIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let runtime = if let Some(&version) = RUNTIME.get() {
@@ -218,6 +220,35 @@ pub fn probe() -> Result<Readings> {
             *RUNTIME.get_or_init(|| version)
         }
     };
+    Ok(runtime)
+}
+
+pub fn devices() -> Result<Vec<(i32, String)>> {
+    runtime_version()?;
+    let mut count = 0;
+    check(unsafe { hipGetDeviceCount(&mut count) })?;
+    let mut devices = Vec::new();
+    for ordinal in 0..count {
+        // Zero initialization supplies the trailing NUL for both fixed-size buffers.
+        let mut raw: Raw = unsafe { std::mem::zeroed() };
+        check(unsafe { spud_device_info(ordinal, &mut raw) })?;
+        let arch = CStr::from_bytes_until_nul(&raw.arch)?.to_string_lossy();
+        let name = CStr::from_bytes_until_nul(&raw.name)?.to_string_lossy();
+        if validate_device(&arch, raw.wave, raw.max_threads).is_ok() {
+            devices.push((
+                ordinal,
+                format!(
+                    "HIP {ordinal}  {name}  {arch}  {:.1} GiB",
+                    raw.hip_total as f64 / 1073741824.
+                ),
+            ));
+        }
+    }
+    Ok(devices)
+}
+
+pub fn probe() -> Result<Readings> {
+    let runtime = runtime_version()?;
     let mut raw: Raw = unsafe { std::mem::zeroed() };
     raw.runtime = runtime;
     let requested = device_index(std::env::var_os("SPUD_HIP_DEVICE").as_deref())?;

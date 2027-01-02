@@ -56,6 +56,19 @@ impl Completion {
         );
         Ok(stops)
     }
+    #[cfg(feature = "hip")]
+    pub(in crate::resident::serve) fn image_budget(
+        &self,
+        ctx: usize,
+    ) -> crate::resident::vision::Budget {
+        let reserve = if self.fit_context {
+            1
+        } else {
+            self.max_tokens.unwrap_or(1)
+        };
+        crate::resident::vision::Budget::new(ctx.saturating_sub(reserve))
+    }
+
     pub fn limit(&self, ctx: usize, prompt: usize) -> Result<usize> {
         let available = ctx.saturating_sub(prompt);
         let n = if self.fit_context {

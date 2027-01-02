@@ -91,6 +91,8 @@ try {
                 if ($dll -ne 'mscoree.dll') { throw "Unexpected GUI import ($dll)" }
                 continue
             }
+            # The HTTPS client's ring/getrandom dependency uses Windows system RNG APIs.
+            if ($file -eq 'spud.exe' -and $dll -in 'bcrypt.dll','advapi32.dll') { continue }
             if ($dll -notmatch '^(kernel32|ntdll|bcryptprimitives|dxgi|shell32|comdlg32|ws2_32|api-ms-win-[a-z0-9-]+)\.dll$') {
                 throw "Unexpected import in $file ($dll)"
             }

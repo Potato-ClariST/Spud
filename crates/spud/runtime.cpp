@@ -104,6 +104,18 @@ extern "C" int spud_console_memory(unsigned long long *out) {
     return 0;
 }
 
+// List devices without changing the selected ordinal or initializing a context on each GPU.
+extern "C" int spud_device_info(int ordinal, Readings *out) {
+    hipDeviceProp_t props{};
+    HIP(hipGetDeviceProperties(&props, ordinal));
+    std::memcpy(out->name, props.name, sizeof(out->name)-1);
+    std::memcpy(out->arch, props.gcnArchName, sizeof(out->arch)-1);
+    out->hip_total = props.totalGlobalMem;
+    out->wave = props.warpSize;
+    out->max_threads = props.maxThreadsPerBlock;
+    return 0;
+}
+
 extern "C" int spud_readings(Readings *out, int requested) {
     int ordinal;
     if (int err=select_device(requested,ordinal)) return err;

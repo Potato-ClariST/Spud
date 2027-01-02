@@ -28,6 +28,14 @@ fn write_attention_header() {
 fn main() {
     #[cfg(feature = "hip")]
     {
+        // On MSVC an unoptimized CLI with all HIP options can exhaust the
+        // default main stack constructing clap commands, even for --help.
+        // Reserve virtual address space only for the debug executable.
+        if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+            && std::env::var("OPT_LEVEL").as_deref() == Ok("0")
+        {
+            println!("cargo::rustc-link-arg-bin=spud=/STACK:16777216");
+        }
         write_attention_header();
         hip::compile("gemv.hip", "runtime.cpp");
         write_kernel_specs(false);

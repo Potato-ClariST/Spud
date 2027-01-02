@@ -37,6 +37,7 @@ pub(crate) fn buffers(
 }
 
 /// Verification preserves 128 attention partitions per input row.
+#[cfg(feature = "hip")]
 pub(crate) fn verification_buffers(
     spec: &spud_format::ModelSpec,
     rows: usize,

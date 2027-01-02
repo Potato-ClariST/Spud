@@ -188,6 +188,20 @@ namespace SpudGui
                 .SequenceEqual(new[] { "只限正式版", "正式版及 Beta", "關閉" }) &&
                 Equals(Ui<Button>("CheckUpdates").Content, "立即檢查"), "Chinese update controls");
             Ui<ComboBox>("LanguageChoice").SelectedIndex = 1;
+            string settings = Path.Combine(root, "Spud", "Desktop", "updates.json");
+            File.WriteAllText(settings, "\"stable\"");
+            Press("CheckUpdates");
+            await WaitForCheck();
+            Check(channel.SelectedIndex == 0 && Label("ReleaseLabel").Contains("v1.2.0"), "CLI changed to stable");
+            File.WriteAllText(settings, "\"off\"");
+            Press("CheckUpdates");
+            Check(channel.SelectedIndex == 2 && !Ui<Button>("OpenRelease").IsVisible &&
+                !Ui<Button>("CheckUpdates").IsEnabled, "CLI opt-out clears stale release");
+            File.WriteAllText(settings, "\"beta\"");
+            channel.IsDropDownOpen = true;
+            channel.IsDropDownOpen = false;
+            Check(channel.SelectedIndex == 1 && Ui<Button>("CheckUpdates").IsEnabled &&
+                !Ui<Button>("OpenRelease").IsVisible, "CLI opt-in without an automatic check");
             File.WriteAllText(Path.Combine(root, "offline"), "");
             Press("CheckUpdates");
             await WaitForCheck();

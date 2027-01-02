@@ -28,10 +28,11 @@ namespace SpudGui
         Release available;
         bool updateFailed, checkedUpdates;
 
-        void InitUpdates()
+        int savedChannel = -1;
+
+        // The CLI shares this file. Refresh without writing or starting a check.
+        void RefreshChannel()
         {
-            Ui<TextBlock>("InstalledVersion").Text = "Spud   /   v" + typeof(Shell).Assembly.GetName().Version.ToString(3);
-            var choices = Ui<ComboBox>("UpdateChannel");
             int saved = 0;
             try {
                 if (File.Exists(UpdateFile)) {
@@ -43,15 +44,31 @@ namespace SpudGui
                 saved = 2;
                 Status(L.T("無法讀取更新設定，已暫停檢查。", "Could not read update settings. Checks paused."), true);
             }
-            choices.SelectedIndex = saved;
+            if (saved == savedChannel) return;
+            if (updateCheck != null) updateCheck.Cancel();
+            updateCheck = null;
+            available = null;
+            checkedUpdates = false;
+            savedChannel = saved;
+            Ui<ComboBox>("UpdateChannel").SelectedIndex = saved;
+            DisplayUpdate();
+        }
+
+        void InitUpdates()
+        {
+            Ui<TextBlock>("InstalledVersion").Text = "Spud   /   v" + typeof(Shell).Assembly.GetName().Version.ToString(3);
+            var choices = Ui<ComboBox>("UpdateChannel");
+            RefreshChannel();
+            window.Activated += delegate { RefreshChannel(); };
+            choices.DropDownOpened += delegate { RefreshChannel(); };
             Localize(DisplayUpdate);
             choices.SelectionChanged += async delegate {
-                if (choices.SelectedIndex == saved) return;
+                if (choices.SelectedIndex == savedChannel) return;
                 try {
                     SaveLocal(UpdateFile, Channels[choices.SelectedIndex]);
-                    saved = choices.SelectedIndex;
+                    savedChannel = choices.SelectedIndex;
                 } catch (Exception e) {
-                    choices.SelectedIndex = saved;
+                    choices.SelectedIndex = savedChannel;
                     Status(e.Message, true);
                     return;
                 }
@@ -59,6 +76,7 @@ namespace SpudGui
             };
             Button("CheckUpdates").Click += async delegate { await CheckUpdates(); };
             Button("OpenRelease").Click += delegate {
+                RefreshChannel();
                 if (available == null) return;
                 string url = "https://github.com/Potato-ClariST/Spud/releases/tag/" + available.tag;
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
@@ -72,6 +90,7 @@ namespace SpudGui
 
         async Task CheckUpdates()
         {
+            RefreshChannel();
             if (updateCheck != null) updateCheck.Cancel();
             available = null;
             checkedUpdates = true;
@@ -87,7 +106,9 @@ namespace SpudGui
                 DisplayUpdate();
                 try {
                     string json = await Tool("spud.exe", new[] { "updates", "--json" }, request.Token);
-                    if (request != updateCheck || closed) return;
+                    if (closed || request != updateCheck) return;
+                    RefreshChannel();
+                    if (request != updateCheck) return;
                     var result = new JavaScriptSerializer().Deserialize<UpdateResult>(json);
                     if (result.channel != Channels[index] || (result.update != null &&
                         !Regex.IsMatch(result.update.tag, @"\Av?[0-9][0-9A-Za-z.+-]{0,127}\z")))

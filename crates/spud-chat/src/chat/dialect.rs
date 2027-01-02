@@ -1,6 +1,6 @@
 use super::*;
 use spud_format::SpecialTokens;
-pub type ImageSink<'a> = dyn FnMut(&str, &mut Vec<u32>) -> Result<()> + 'a;
+pub type ImageSink<'a> = dyn FnMut(&str, Option<&str>, &mut Vec<u32>) -> Result<()> + 'a;
 pub struct ToolCall {
     pub name: String,
     pub arguments: String,

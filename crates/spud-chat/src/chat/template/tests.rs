@@ -81,7 +81,7 @@ fn only_template_literals_cross_role_boundaries() -> Result<()> {
             assert_eq!(
                 encoder
                     .dialect()
-                    .render(&encoder, &request, &mut |_, _| unreachable!())?
+                    .render(&encoder, &request, &mut |_, _, _| unreachable!())?
                     .ids,
                 expected
             );
@@ -98,11 +98,42 @@ fn only_template_literals_cross_role_boundaries() -> Result<()> {
             assert!(
                 encoder
                     .dialect()
-                    .render(&encoder, &request, &mut |_, _| unreachable!())
+                    .render(&encoder, &request, &mut |_, _, _| unreachable!())
                     .is_err()
             );
             assert!(encoder.encode(&mut request).is_err());
         }
     }
+    Ok(())
+}
+
+#[test]
+fn video_pairs_include_timestamps_and_repeat_the_last_odd_frame() -> Result<()> {
+    let encoder = fixture(true)?;
+    let mut ids = vec![];
+    let mut calls = vec![];
+    video::append(
+        &serde_json::json!({"frames":["a","b","c"],"fps":2}),
+        &encoder,
+        &mut |a, b, out| {
+            calls.push((a.to_owned(), b.unwrap().to_owned()));
+            out.push(200091);
+            Ok(())
+        },
+        &mut ids,
+    )?;
+    assert_eq!(
+        calls,
+        [
+            ("a".to_string(), "b".to_string()),
+            ("c".to_string(), "c".to_string())
+        ]
+    );
+    let mut expected = vec![200082];
+    expected.extend("Time: 0.0s".bytes().map(u32::from));
+    expected.extend([200091, 200087]);
+    expected.extend("Time: 1.0s".bytes().map(u32::from));
+    expected.extend([200091, 200083]);
+    assert_eq!(ids, expected);
     Ok(())
 }

@@ -8,6 +8,7 @@ fn previous_turn_moves_features_once_and_respects_budget() -> Result<()> {
         h: 1,
         digest: [id; 32],
         rgb: RgbImage::new(0, 0),
+        second: None,
         embedding: vec![1.; 4],
         backend: Some(Device::Gpu),
     };
@@ -29,6 +30,7 @@ fn qwen_prefix_requires_identity_position_and_backend() -> Result<()> {
         h: 1,
         digest: Sha256::digest(b"source").into(),
         rgb: RgbImage::new(0, 0),
+        second: None,
         embedding: vec![1.; 2048],
         backend: Some(Device::Gpu),
     };
@@ -121,6 +123,7 @@ fn device_vision_positions() -> Result<()> {
             h: 2,
             digest: [0; 32],
             rgb: RgbImage::new(0, 0),
+            second: None,
             embedding: vec![],
             backend: None,
         });
@@ -232,6 +235,7 @@ fn extending_images_keeps_old_projection_and_drops_pixels() {
         h: 1,
         digest: [digest; 32],
         rgb: RgbImage::new(32, 32),
+        second: None,
         embedding: vec![],
         backend: None,
     };
@@ -266,6 +270,7 @@ fn cached_backend_and_uncached_workspace() {
         digest: [0; 32],
         rgb: RgbImage::new(0, 0),
         backend,
+        second: None,
         embedding: if backend.is_some() {
             vec![0.; 2048 * w]
         } else {

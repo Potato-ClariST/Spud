@@ -12,6 +12,18 @@ The server supports `POST /v1/chat/completions` with JSON or streaming responses
 
 For a connection error, try **Open browser Chat** first, then check the address and key in your app. Keep the default local access for apps on the same PC. See [network access](../SECURITY.md) before enabling sharing.
 
+## Muse video requests
+
+Browser Chat accepts a local video when the selected Muse projector has separate temporal patch weights. Check `video_frames` in `GET /v1/models`. The browser must be able to decode the file and read its duration. It samples up to two frames per second, evenly reducing the rate for clips longer than five minutes to stay within 600 frames. The request and context limits can require a shorter clip. Audio is ignored.
+
+API clients send an ordered, uniformly sampled series of PNG or JPEG data URLs as a user content part. The API accepts decoded frames in this format, not a video container or URL. Supply the actual sampling rate in frames per second (0.01–60, default 2).
+
+```json
+{"type":"video_frames","fps":2,"frames":["data:image/jpeg;base64,...","data:image/jpeg;base64,..."]}
+```
+
+Muse projects adjacent frames through the two temporal weights and inserts one timestamp and up to 256 merged visual tokens per pair, following the video processor budget. Both frames in each pair must have the same dimensions. The last frame is repeated when needed. The 1080p setting for still images does not raise the temporal token budget. Single-weight projectors, Qwen4 and Nano do not offer this video mode.
+
 ## Image requests
 
 Check the model's `vision` flag in `GET /v1/models`. Send PNG or JPEG data URLs in user messages. Browser Chat and the API accept as many images as the request, memory and context budgets permit. Each submitted conversation includes its image history. Allow room for text, image markers and the requested output. The default is `--vision-max-tokens 1080p`. Spud fits landscape images within 1920 × 1080 and portrait images within 1080 × 1920 before applying the model's patch grid. Small inputs keep their size apart from grid alignment and minimum patch counts. Nano also limits its long side to 1540 pixels.

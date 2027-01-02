@@ -9,6 +9,7 @@ impl ModelRegistry {
                 ple: None,
                 directory: [0; 32],
                 vision: false,
+                video: false,
                 context,
             })
             .collect::<Vec<_>>()

@@ -1,6 +1,7 @@
 //! GGUF templates run in an isolated environment with no loader.
 use super::*;
 use dialect::ImageSink;
+mod video;
 use minijinja::{Environment, Error, ErrorKind, Value as J};
 use regex::Regex;
 use spud_format::SpecialTokens;
@@ -307,7 +308,9 @@ impl ChatDialect for Dialect {
                     )
             );
             let content = if let Some(items) = m.content.as_array()
-                && items.iter().any(|p| p["type"] == "image_url")
+                && items
+                    .iter()
+                    .any(|p| p["type"] == "image_url" || p["type"] == "video_frames")
             {
                 ensure!(
                     (self.muse || self.nemochonk) && m.role == "user",
@@ -316,13 +319,13 @@ impl ChatDialect for Dialect {
                 let mut text = String::new();
                 for part in items {
                     match part["type"].as_str() {
-                        Some("image_url") => {
-                            text.push_str(&format!("{marker}image-{}{marker}", urls.len()));
-                            urls.push(
-                                part["image_url"]["url"]
-                                    .as_str()
-                                    .context("missing image_url.url")?,
+                        Some("image_url" | "video_frames") => {
+                            ensure!(
+                                self.muse || part["type"] != "video_frames",
+                                "video requires Muse"
                             );
+                            text.push_str(&format!("{marker}image-{}{marker}", urls.len()));
+                            urls.push(part);
                         }
                         Some("text") => {
                             text.push_str(part["text"].as_str().context("missing text")?)
@@ -382,7 +385,18 @@ impl ChatDialect for Dialect {
                     index.parse::<usize>()? == seen && seen < urls.len(),
                     "image order changed by template"
                 );
-                image(urls[seen], &mut ids)?;
+                let media = urls[seen];
+                if media["type"] == "video_frames" {
+                    video::append(media, encoder, image, &mut ids)?;
+                } else {
+                    image(
+                        media["image_url"]["url"]
+                            .as_str()
+                            .context("missing image_url.url")?,
+                        None,
+                        &mut ids,
+                    )?;
+                }
                 seen += 1;
             } else {
                 ids.push(

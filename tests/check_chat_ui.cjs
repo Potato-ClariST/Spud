@@ -18,7 +18,7 @@ async function check(browser) {
     if (url.pathname === '/health') return route.fulfill({json:{
       active:1, queued:1, active_stage:'first_token', progress_age_ms:21000
     }});
-    if (url.pathname === '/v1/models') return route.fulfill({json:{max_request_bytes:1048576,data:[{id:'spud',vision,context_length:capacity}]}});
+    if (url.pathname === '/v1/models') return route.fulfill({json:{max_request_bytes:1048576,data:[{id:'spud',vision,video_frames:vision,context_length:capacity}]}});
     if (url.pathname === '/v1/chat/completions') {
       const body = route.request().postDataJSON();
       requests.push(body);
@@ -165,6 +165,28 @@ async function check(browser) {
   assert.equal(requests.at(-1).messages.at(-1).content.filter(p => p.type === 'image_url').length,65);
   await page.setInputFiles('#files', {name:'large.png', mimeType:'image/png', buffer:Buffer.alloc(800000)});
   await page.getByText(/Images exceed the request limit of 1 MiB/).waitFor();
+  assert.deepEqual(errors,[]);
+  // Two seconds of red then blue, 2 fps VP9, generated from four solid frames.
+  const clip = Buffer.from(
+    'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJUEU2bdLpNu4tTq4QVSalmU6yBoU27i1Or' +
+    'hBZUrmtTrIHWTbuMU6uEElTDZ1OsggEnTbuMU6uEHFO7a1OsggI+7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' +
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrX' +
+    'sYMPQkBNgIxMYXZmNjEuMS4xMDBXQYxMYXZmNjEuMS4xMDBEiYhAn0AAAAAAABZUrmvMrgEAAAAAAABD14EBc8WI9xAf5JlL' +
+    'TbicgQAitZyDdW5kiIEAhoVWX1ZQOYOBASPjg4QdzWUA4JSwgai6gXCagQJVsIhVt4ECVbiBAhJUw2f+c3OfY8CAZ8iZRaOH' +
+    'RU5DT0RFUkSHjExhdmY2MS4xLjEwMHNz2WPAi2PFiPcQH+SZS024Z8ikRaOHRU5DT0RFUkSHl0xhdmM2MS4zLjEwMCBsaWJ2' +
+    'cHgtdnA5Z8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMi4wMDAwMDAwMDAAH0O2dUCO54EAo7KBAACAgkmDQgAKcAb2ADgkHBhK' +
+    'AAAwYAAAE7//+HMQAAj////3FNv////+rHWQ5o7AAKOVgQH0AIYAQJKcAFAAAAMgAABaLNgAo6eBA+gAhgBAkpwATuAAA2AA' +
+    'AAEz//8dZgAEf///+yoj///zUFdCiACjlYEF3ACGAECSnABQAAADIAAAWizYABxTu2uRu4+zgQC3iveBAfGCAarwgQM=', 'base64');
+  await click('#new');
+  await page.setInputFiles('#files', {name:'pair.webm', mimeType:'video/webm', buffer:clip});
+  await page.waitForSelector('#attachments img');
+  await ask('Watch the colors');
+  const video = requests.at(-1).messages.at(-1).content[0];
+  assert.equal(video.type, 'video_frames');
+  assert.equal(video.fps, 2);
+  assert.equal(video.frames.length, 4);
+  assert.ok(video.frames.every(frame => frame.startsWith('data:image/jpeg;base64,')));
+  assert.notEqual(video.frames[0],video.frames[3]);
   assert.deepEqual(errors,[]);
   console.log('Chat UI passed');
 }

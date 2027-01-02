@@ -50,6 +50,7 @@ impl Image {
     pub(super) fn release_pixels(&mut self) {
         debug_assert!(!self.embedding.is_empty());
         self.rgb = RgbImage::new(0, 0);
+        self.second = None;
     }
 }
 impl crate::resident::Runtime {

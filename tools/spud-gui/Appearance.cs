@@ -187,7 +187,9 @@ namespace SpudGui
             TextResource("Speculation", "推測解碼", "Speculation");
             TextResource("StartupTune", "需要時自動調校", "Tune automatically when needed");
             TextResource("Profile", "調校設定檔", "Optimization profile");
-            TextResource("Companions", "GGUF 附檔", "GGUF companions");
+            TextResource("Companions", "草稿模型與 GGUF 附檔", "Draft model and GGUF companions");
+            TextResource("DFlashLabel", "DFlash-2 草稿模型", "DFlash-2 draft model");
+            TextResource("DFlashHint", "選擇相容的 GGUF 草稿模型來加速文字生成（Nano SWIM-S 為預覽版）。留空使用原本設定。不能同時使用視覺投影或 Nano MTP。", "Choose a matching GGUF draft for text generation (Nano SWIM-S is in preview). Leave blank for normal operation. Incompatible with vision and Nano MTP.");
             TextResource("Vision", "視覺投影", "Vision projector");
             TextResource("ProfileInfo", "查看調校結果", "View saved settings");
             TextResource("Off", "關閉", "Off");

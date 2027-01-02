@@ -1,4 +1,4 @@
-Spud Console 0.1.1
+Spud Console 0.1.2
 Windows 11 x64 | AVX2 | AMD gfx1201 only
 
 Before downloading a model
@@ -60,6 +60,13 @@ start. Use Copy key when authentication is enabled. Allow keyless network
 access only on trusted networks.
 
 Spud.cmd opens a separate browser chat. Drop a supported GGUF or v2 pack on it.
+For a numbered menu, run .\spud.exe menu in a terminal. Choose a GPU, model,
+context length and port for browser chat or a local API server.
+
+DFlash-2 is optional. In Models > Draft model and GGUF companions or the
+numbered menu, choose a matching draft GGUF (Muse or Nano SWIM-S preview).
+Draft files are separate downloads. For vision, leave DFlash-2 blank.
+
 To run a separate command-line server instead, use
   .\spud.exe serve --model "D:\Models\model.gguf"
 For a Qwen4 companion in a different folder, add --ple "D:\PLE\model.spudple".

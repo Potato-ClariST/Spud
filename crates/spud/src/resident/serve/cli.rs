@@ -175,7 +175,7 @@ pub struct Options {
     pub(super) depth: plan::DraftDepth,
     #[command(flatten)]
     pub(super) vocab: crate::resident::mtp::VocabArgs,
-    /// Evaluation only. A DFlash2 GGUF file of any supported encoding, or the
+    /// Use a compatible DFlash-2 draft GGUF for text generation, or the
     /// directory containing the pinned RadixArk config and Safetensors weights.
     #[cfg(feature = "dflash-eval")]
     #[arg(long, conflicts_with_all=["mtp","no_mtp"])]

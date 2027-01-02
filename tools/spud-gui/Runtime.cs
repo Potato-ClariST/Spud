@@ -39,7 +39,7 @@ namespace SpudGui
             }
         }
         string Field(string id) { return Ui<TextBox>(id).Text.Trim(); }
-        static readonly string[] fields = { "Model", "PagedPle", "Draft", "Projector", "Threads", "Experts", "Tile", "Vram",
+        static readonly string[] fields = { "Model", "PagedPle", "Draft", "Projector", "DFlash", "Threads", "Experts", "Tile", "Vram",
             "Profile", "BindHost", "ApiPort", "ModelId", "QueueSize", "OutputCap" };
 
         // Both files contain credentials. Atomic replacement also keeps a crash
@@ -105,7 +105,7 @@ namespace SpudGui
                     Status(L.T("已儲存設定。","Settings saved."));
                 } catch (Exception e) { Status(e.Message,true); }
             };
-            foreach (string id in new[]{"Draft","Projector"}) {
+            foreach (string id in new[]{"Draft","Projector","DFlash"}) {
                 string name = id;
                 Button(id+"Browse").Click += delegate {
                     var dialog = new OpenFileDialog { Filter="GGUF|*.gguf", CheckFileExists=true };
@@ -172,6 +172,16 @@ namespace SpudGui
             bool autoPlacement = args.Count == 3 || (args.Count == 5 && args[3] == "--ple");
             args.AddRange(new[]{"--environment",profile});
             int kv = Ui<ComboBox>("Cache").SelectedIndex, spec = Ui<ComboBox>("Spec").SelectedIndex;
+            if (Field("DFlash")!="") {
+                if (Field("Draft")!="" || Field("Projector")!="" || spec!=0 || kv>1)
+                    throw new ArgumentException(L.T("DFlash-2 需要自動推測解碼及自動或 Q8 / Q8 快取。請先清除視覺投影和 Nano MTP。",
+                        "Use Auto speculation and Auto or Q8 / Q8 cache for DFlash-2. Clear the vision projector and Nano MTP first."));
+                string draft = LocalPath(Field("DFlash"));
+                if (!IsGguf(draft) || !File.Exists(draft) || String.Equals(draft,ModelPath(),StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(L.T("請選擇與主模型不同的 DFlash-2 GGUF 草稿檔。",
+                        "Choose a separate, existing DFlash-2 GGUF draft model."));
+                args.AddRange(new[]{"--dflash2",draft});
+            }
             if (action=="serve" && autoPlacement && kv==0 && spec==0 && Field("Draft")=="" && Field("Projector")=="" &&
                 Ui<CheckBox>("StartupTune").IsChecked==true)
                 args.Add("--tune-on-start");

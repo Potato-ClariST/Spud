@@ -29,7 +29,7 @@ try {
     if ($env:CARGO_HOME) { $flags += "--remap-path-prefix=$env:CARGO_HOME=/cargo" }
     if ($env:RUSTUP_HOME) { $flags += "--remap-path-prefix=$env:RUSTUP_HOME=/rustup" }
     $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
-    $options = @('--locked', '--features', 'spud/portable,spud-pack/portable')
+    $options = @('--locked', '--features', 'spud/portable,spud/dflash-eval,spud-pack/portable')
     if ($Offline) { $options += '--offline' }
     & cargo build --release --target $triple -p spud -p spud-pack @options
     if ($LASTEXITCODE) { throw 'Portable native build failed.' }

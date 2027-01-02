@@ -18,7 +18,7 @@ if ($Portable -and !$EngineDirectory) { throw 'Use Build-SpudPortable.ps1 to pre
 if ($BuildEngine) {
     if ($EngineDirectory) { throw 'Specify either -BuildEngine or -EngineDirectory.' }
     $target = Join-Path $root 'target\desktop-engine'
-    & cargo build --locked --release --manifest-path (Join-Path $root 'Cargo.toml') --target-dir $target -p spud -p spud-pack --features spud/hip
+    & cargo build --locked --release --manifest-path (Join-Path $root 'Cargo.toml') --target-dir $target -p spud -p spud-pack --features spud/hip,spud/dflash-eval
     if ($LASTEXITCODE) { throw 'Spud engine build failed.' }
     $EngineDirectory = Join-Path $target 'release'
 }

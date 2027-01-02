@@ -9,6 +9,23 @@ Start with **Auto** in **Models**. Spud checks available memory and can save tun
 
 With Qwen4, leave **Auto** on for long conversations. When loading an MTP-2 model with a Q8 cache, Spud can keep part of the conversation cache in RAM using BasinKV. This frees video memory for more model weights. Spud checks the selected context size and available memory at load time and keeps the same layout for short and long questions. A fixed GPU expert count keeps the cache on the GPU.
 
+## Optional DFlash-2 draft model
+
+The Windows packages include DFlash-2. A separate, compatible draft GGUF proposes tokens for the main model to verify. Results depend on the task, available memory and how often the main model accepts the proposals.
+
+1. Stop the server. Open the main model in **Models**.
+2. Expand **Draft model and GGUF companions**. Browse for a matching **DFlash-2 draft model**. Use a Muse Glimmer draft for Muse or a Nano SWIM-S draft for Nano (preview). Do not select the main weights again. Draft files are not included.
+3. Leave speculation and KV on **Auto**. Clear the vision projector and Nano MTP fields. Use **Estimate memory** before starting if memory is tight. Clear the draft field to restore normal operation. Switching the main model also clears the draft.
+
+Run `spud menu` in a terminal and select **DFlash-2 GGUF** at the draft prompt. The picker lists matching files beside the model and in `DFlash2` or `drafts` directories. Choose **Browse** for a different path. Example commands for the same Muse model:
+
+```powershell
+spud chat "D:\Models\Muse.gguf" --dflash2 "D:\Models\dflash-Muse.gguf" --ctx 64K
+spud serve --model "D:\Models\Muse.gguf" --dflash2 "D:\Models\dflash-Muse.gguf" --ctx 65536
+```
+
+Browser chat remembers the draft when reopening the last setup. Supply the main model explicitly without `--dflash2` to start without the saved draft. DFlash-2 is text-only. The normal Qwen4 path keeps its existing defaults.
+
 To release memory, choose **Stop**. To close the app as well, choose **Stop server and exit** from its system tray menu.
 
 ## Release channels

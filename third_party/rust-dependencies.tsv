@@ -105,15 +105,15 @@ simd-adler32	0.3.10	MIT	registry+https://github.com/rust-lang/crates.io-index
 slab	0.4.12	MIT	registry+https://github.com/rust-lang/crates.io-index
 smallvec	1.16.6	MIT OR Apache-2.0	registry+https://github.com/rust-lang/crates.io-index
 socket2	0.6.7	MIT OR Apache-2.0	registry+https://github.com/rust-lang/crates.io-index
-spud	0.1.1	Apache-2.0	workspace
-spud-bench	0.1.1	Apache-2.0	workspace
-spud-chat	0.1.1	Apache-2.0	workspace
-spud-control	0.1.1	Apache-2.0	workspace
-spud-format	0.1.1	Apache-2.0	workspace
-spud-gguf	0.1.1	Apache-2.0	workspace
-spud-hip-smoke	0.1.1	Apache-2.0	workspace
-spud-pack	0.1.1	Apache-2.0	workspace
-spud-reference	0.1.1	Apache-2.0	workspace
+spud	0.1.2	Apache-2.0	workspace
+spud-bench	0.1.2	Apache-2.0	workspace
+spud-chat	0.1.2	Apache-2.0	workspace
+spud-control	0.1.2	Apache-2.0	workspace
+spud-format	0.1.2	Apache-2.0	workspace
+spud-gguf	0.1.2	Apache-2.0	workspace
+spud-hip-smoke	0.1.2	Apache-2.0	workspace
+spud-pack	0.1.2	Apache-2.0	workspace
+spud-reference	0.1.2	Apache-2.0	workspace
 strsim	0.11.1	MIT	registry+https://github.com/rust-lang/crates.io-index
 subtle	2.6.1	BSD-3-Clause	registry+https://github.com/rust-lang/crates.io-index
 syn	2.0.119	MIT OR Apache-2.0	registry+https://github.com/rust-lang/crates.io-index

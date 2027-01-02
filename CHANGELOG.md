@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.1.2
+
+For Windows 11 x64 on AMD gfx1201. Tested on a Radeon RX 9070 XT with 16 GB VRAM.
+
+- **More images in one conversation** (#9). Browser Chat and the API now accept as many screenshots or extracted video frames as the available context, memory and request size allow. Vision requests default to 64 MiB including Base64 and chat history. Use `spud serve --vision-request-mib` to set 1–256 MiB. Each image still uses up to 256 visual tokens. Extract frames before sending video.
+- **A numbered launcher** (#10). Open `spud.exe` in a terminal or run `spud menu`. Choose a GPU, model, context length and port, then start browser chat or a local API server. Context choices now include 128K.
+- **Optional DFlash-2 acceleration**. The installer and portable ZIP include DFlash-2. Select a compatible draft GGUF under **Models → Draft model and GGUF companions** or in the numbered menu. Muse is supported and Nano SWIM-S is in preview. Draft files are separate downloads. DFlash-2 is text-only. Leave the draft unset for normal operation and vision.
+- **Muse and Nano** (#11, #12). The engine reuses GPU workspace during inference. Muse adapts verification batches to recent draft acceptance.
+- **Update notifications** (#13). Spud Console and the interactive CLI check GitHub Releases for stable versions by default. Choose Stable, Stable and Beta, or Off in Console. To opt out from the CLI, run `spud updates --channel off`. Updates are installed manually.
+
+[Models and downloads](https://github.com/Potato-ClariST/Spud/blob/v0.1.2/docs/models.md) · [Image requests](https://github.com/Potato-ClariST/Spud/blob/v0.1.2/docs/api.md#image-requests)
+
 ## 0.1.1
 
 For Windows 11 x64 on AMD gfx1201. Tested on a Radeon RX 9070 XT with 16 GB VRAM.

@@ -115,7 +115,9 @@ impl Worker {
             device
         };
         if std::env::var_os("SPUD_CONSOLE_PIPE").is_some() {
-            let mode = if depth > 0 {
+            let mode = if draft {
+                "dflash2"
+            } else if depth > 0 {
                 "mtp"
             } else if l.ngram {
                 "ngram"

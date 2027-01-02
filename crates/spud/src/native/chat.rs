@@ -18,6 +18,10 @@ pub struct Options {
     /// Qwen4 GGUF only. Defaults to the matching .spudple beside the GGUF.
     #[arg(long)]
     ple: Option<PathBuf>,
+    /// Optional text-only DFlash-2 draft GGUF (Muse, Nano SWIM-S preview or Qwen4).
+    #[cfg_attr(feature = "dflash-eval", arg(long, conflicts_with_all = ["mtp_ngram", "no_mtp_ngram"]))]
+    #[cfg_attr(not(feature = "dflash-eval"), arg(skip))]
+    dflash2: Option<PathBuf>,
     #[arg(long,alias="context",value_parser=context)]
     ctx: Option<u64>,
     #[arg(long,default_value="14938",value_parser=clap::value_parser!(u16).range(1..))]
@@ -367,6 +371,7 @@ pub fn run(args: Options) -> Result<()> {
             !(args.retune
                 || args.model.is_some()
                 || args.ple.is_some()
+                || args.dflash2.is_some()
                 || args.setup_only
                 || args.ctx.is_some()
                 || args.mtp_ngram
@@ -398,7 +403,30 @@ pub fn run(args: Options) -> Result<()> {
         return Ok(());
     };
     let model = std::path::absolute(model)?;
-    if picker::direct(&model, args.ple.as_deref())? {
+    let mut args = args;
+    // Only reopen the saved draft with the exact saved target. An explicit
+    // model, even the same file, starts with the normal default mode.
+    #[cfg(feature = "dflash-eval")]
+    if args.model.is_none()
+        && args.dflash2.is_none()
+        && !args.mtp_ngram
+        && !args.no_mtp_ngram
+        && saved["model"] == json!(model)
+    {
+        args.dflash2 = saved["dflash2"].as_str().map(PathBuf::from);
+    }
+    if let Some(draft) = &mut args.dflash2 {
+        ensure!(
+            draft.is_file()
+                && draft
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("gguf")),
+            "Choose an existing DFlash-2 draft GGUF or specify a model without --dflash2."
+        );
+        *draft = std::path::absolute(&*draft)?;
+        ensure!(*draft != model, "Choose a separate draft model");
+    }
+    if picker::direct(&model, args.ple.as_deref())? || args.dflash2.is_some() {
         return gguf::run(&args, model, &saved, &last, guard);
     }
     let ctx = args

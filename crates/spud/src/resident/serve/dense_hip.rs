@@ -27,7 +27,7 @@ impl Worker {
     }
     pub(super) fn load(options: Options, model: Model) -> Result<Self> {
         #[cfg(feature = "dflash-eval")]
-        let (options, source) = {
+        let (mut options, source) = {
             let mut options = options;
             let source = options
                 .dflash2
@@ -64,13 +64,44 @@ impl Worker {
         #[cfg(feature = "dflash-eval")]
         let device = if let Some(src) = source {
             let mut d = device;
-            d.install(src)?;
+            if let Err(err) = d.install(src) {
+                use crate::resident::run::MemoryPressure;
+                if !matches!(err.downcast_ref(), Some(MemoryPressure::Dxgi)) {
+                    return Err(err);
+                }
+                let live = crate::hip::readings()?;
+                let Some(mib) = plan::draft_retry_mib(live.dxgi_budget, live.dxgi_used, l.gpu_mib)
+                else {
+                    return Err(err);
+                };
+                eprintln!(
+                    "Muse DFlash-2 exceeded the local DXGI budget. Retrying Auto once with {mib} MiB."
+                );
+                drop(d);
+                let path = options
+                    .dflash2
+                    .as_deref()
+                    .ok_or_else(|| anyhow::anyhow!("missing Muse draft"))?;
+                let retry = crate::resident::transformer::flash::Source::inspect(path, &model)?;
+                let limits = &mut options.limits;
+                limits.gpu_mib = Some(mib);
+                retry.configure(limits)?;
+                d = Device::configured(&model, limits.ctx as usize, Some(limits))?;
+                d.install(retry)?;
+            }
             d
         } else {
             device
         };
         if std::env::var_os("SPUD_CONSOLE_PIPE").is_some() {
-            let mode = if l.ngram { "ngram" } else { "off" };
+            let l = &options.limits;
+            let mode = if options.direct_draft().is_some() {
+                "dflash2"
+            } else if l.ngram {
+                "ngram"
+            } else {
+                "off"
+            };
             api::console::publish(
                 &model,
                 device.weight_payload,
@@ -81,6 +112,7 @@ impl Worker {
                 }),
             );
         }
+        let l = &options.limits;
         Ok(Self {
             #[cfg(feature = "dflash-eval")]
             draft: options.dflash2.is_some(),

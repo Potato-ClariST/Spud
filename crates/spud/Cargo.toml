@@ -16,7 +16,7 @@ replay = ["hip"]
 wmma-trial = ["hip"]
 # Includes the gfx1201 projection and row kernels used by portable builds.
 matrix-trial = ["wmma-trial", "spud-format/matrix-trial", "spud-reference/observe-gguf"]
-# Opt-in experimental DFlash2 benchmark. Does not change first-run tuning.
+# DFlash-2 support. Windows packages include this feature, activation needs a draft.
 dflash-eval = ["hip", "dep:half"]
 # Evaluate one full target pass instead of two fixed segments.
 dflash-wide = ["dflash-eval"]

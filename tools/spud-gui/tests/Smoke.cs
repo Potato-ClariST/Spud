@@ -242,6 +242,24 @@ namespace SpudGui
             shell.DropModels(pages,pack,gguf);
             Check(Label("Heading")=="Models" && Ui<TextBox>("Model").Text==gguf &&
                 !shell.LaunchArgs("serve").Contains("--ple") && shell.StartupTrial(), "GGUF opens directly on Auto");
+            string dflash = Path.Combine(root,"My DFlash draft.gguf");
+            File.WriteAllBytes(dflash,new byte[0]);
+            Check(Ui<Button>("DFlashBrowse").IsEnabled, "draft picker available");
+            Ui<TextBox>("DFlash").Text=dflash;
+            foreach (var action in new[]{"serve","plan","optimize"}) {
+                var args=shell.LaunchArgs(action);
+                int index=Array.IndexOf(args,"--dflash2");
+                Check(index>0 && args[index+1]==dflash && !args.Contains("--mtp") && !args.Contains("--mmproj"),"draft forwarded to "+action);
+            }
+            foreach (string conflict in new[]{"Draft","Projector","DFlash"}) {
+                Ui<TextBox>(conflict).Text=gguf;
+                try { shell.LaunchArgs("serve"); throw new Exception("accepted incompatible draft and "+conflict); }
+                catch (ArgumentException) { }
+                Ui<TextBox>(conflict).Text=conflict=="DFlash" ? dflash : "";
+            }
+            shell.DropModels(pack);
+            Check(Ui<TextBox>("DFlash").Text=="" && !shell.LaunchArgs("serve").Contains("--dflash2"),"clear draft on model switch");
+            shell.DropModels(gguf);
             Ui<TextBox>("PagedPle").Text=pages;
             foreach (var action in new[]{"serve","plan","optimize"}) {
                 var launch=shell.LaunchArgs(action);
@@ -367,6 +385,7 @@ namespace SpudGui
                     Ui<TextBox>("Model").Text=Environment.GetEnvironmentVariable("SPUD_TEST_MODEL");
                     Ui<TextBox>("Projector").Text=Environment.GetEnvironmentVariable("SPUD_TEST_PROJECTOR")??"";
                     Ui<TextBox>("Draft").Text=Environment.GetEnvironmentVariable("SPUD_TEST_DRAFT")??"";
+                    Ui<TextBox>("DFlash").Text=Environment.GetEnvironmentVariable("SPUD_TEST_DFLASH2")??"";
                     Ui<TextBox>("ApiPort").Text="0";
                     Ui<TextBox>("Profile").Text="console-test";
                     Ui<ComboBox>("Context").Text="8192";

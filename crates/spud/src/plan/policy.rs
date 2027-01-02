@@ -27,6 +27,24 @@ pub(super) fn load_margin(budget: u64) -> u64 {
     (budget / 8).min(2048 * MIB)
 }
 
+/// Windows may cut the budget between target placement and draft upload.
+/// Apply the normal load margin to the reduced budget on a single retry.
+#[cfg(feature = "dflash-eval")]
+pub(crate) fn draft_retry_mib(budget: u64, used: u64, limit: Option<u64>) -> Option<u64> {
+    let mib = budget.saturating_sub(load_margin(budget)) / MIB;
+    (limit.is_none() && used > budget && mib > 0).then_some(mib)
+}
+
+#[cfg(all(feature = "dflash-eval", test))]
+#[test]
+fn draft_retry_requires_an_automatic_local_overrun() {
+    let budget = 13392 * MIB;
+    assert_eq!(draft_retry_mib(budget, budget + 1, None), Some(11718));
+    assert_eq!(draft_retry_mib(budget, budget, None), None);
+    assert_eq!(draft_retry_mib(budget, budget + 1, Some(12288)), None);
+    assert_eq!(draft_retry_mib(0, 1, None), None);
+}
+
 /// Keep the existing minimum when there is no evidence of pressure. During
 /// one startup or loan, leave room for a repeat of the largest downward
 /// budget step. Usage changes include our own allocations, so never use a

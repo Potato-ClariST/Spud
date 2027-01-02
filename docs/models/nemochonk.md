@@ -12,7 +12,7 @@ Large Mixture-of-Experts (MoE) preview model family supported via direct GGUF lo
 | --- | --- | --- | ---: | --- |
 | `GSQ-RCO IQ2_S` *(preview)* | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | None | 31.71 GiB | `30.96 / 13.03 GiB` |
 
-Other quantizations of this model may work but are untested for v0.1.1. Review the publisher's model card and license before downloading.
+Other quantizations of this model may work but are untested for v0.1.2. Review the publisher's model card and license before downloading.
 
 ## Setup notes
 

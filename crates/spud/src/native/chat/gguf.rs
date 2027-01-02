@@ -46,6 +46,9 @@ pub(super) fn command(
     if let Some(ctx) = ctx {
         cmd.arg("--ctx").arg(ctx.to_string());
     }
+    if let Some(draft) = &args.dflash2 {
+        cmd.arg("--dflash2").arg(draft);
+    }
     cmd.args(args.exact_scores.then_some("--exact-scores"));
     cmd.args(args.q8_prompt.then_some("--q8-prompt"));
     cmd.args(args.mtp_ngram.then_some("--ngram"));
@@ -79,7 +82,7 @@ pub(super) fn run(
                 && matches!(n, 65536 | 131072 | 262144 | 524288 | 1048576)
         })
     });
-    let config = json!({"model":model,"ple":ple,"ctx":ctx});
+    let config = json!({"model":model,"ple":ple,"ctx":ctx,"dflash2":args.dflash2});
     let prepare = |action| command(action, args, &model, ple.as_deref(), ctx);
     if args.setup_only || args.retune {
         let (mut child, _job) = server::spawn(prepare("optimize")?)?;

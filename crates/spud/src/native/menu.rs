@@ -37,6 +37,7 @@ enum Kind {
     Model,
     Projector,
     Mtp,
+    Dflash,
 }
 
 fn candidate(path: &Path, kind: Kind) -> bool {
@@ -63,13 +64,13 @@ fn candidate(path: &Path, kind: Kind) -> bool {
     if stem.contains("mmproj") {
         return kind == Kind::Projector;
     }
+    if stem.contains("dflash") || stem.contains("draft") || stem.contains("swim-s") {
+        return kind == Kind::Dflash;
+    }
     if stem.contains("mtp") {
         return kind == Kind::Mtp;
     }
-    kind == Kind::Model
-        && !["dflash", "engram", "draft"]
-            .iter()
-            .any(|s| stem.contains(s))
+    kind == Kind::Model && !stem.contains("engram")
 }
 
 fn files(kind: Kind, model: Option<&Path>) -> Result<Vec<PathBuf>> {
@@ -84,6 +85,13 @@ fn files(kind: Kind, model: Option<&Path>) -> Result<Vec<PathBuf>> {
     }
     if let Some(dir) = model.and_then(Path::parent) {
         dirs.push(dir.to_owned());
+    }
+    if kind == Kind::Dflash {
+        let subdirs: Vec<_> = dirs
+            .iter()
+            .flat_map(|d| [d.join("DFlash2"), d.join("drafts")])
+            .collect();
+        dirs.extend(subdirs);
     }
     dirs.sort();
     dirs.dedup();
@@ -109,6 +117,7 @@ fn pick(input: &mut impl BufRead, kind: Kind, model: Option<&Path>) -> Result<Op
         Kind::Model => "Model",
         Kind::Projector => "Vision projector (.gguf)",
         Kind::Mtp => "Nano MTP (.gguf)",
+        Kind::Dflash => "DFlash-2 draft model (.gguf)",
     };
     println!("\n{label}");
     if kind == Kind::Model
@@ -203,7 +212,34 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let mut cmd = launch(api, gpu, &model, ctx, port)?;
+    let draft = if cfg!(feature = "dflash-eval") {
+        println!(
+            "\nDraft model\n  1  Default (no external draft)\n  2  DFlash-2 GGUF (text only, Nano SWIM-S preview)"
+        );
+        match number(&mut input, "Draft mode", 2, 1)? {
+            0 => return Ok(()),
+            2 => {
+                let Some(path) = pick(&mut input, Kind::Dflash, Some(&model))? else {
+                    return Ok(());
+                };
+                ensure!(
+                    path != model
+                        && path
+                            .extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case("gguf")),
+                    "Choose a separate DFlash-2 GGUF file"
+                );
+                cmd.arg("--dflash2").arg(&path);
+                println!("DFlash-2 draft: {}", path.display());
+                true
+            }
+            _ => false,
+        }
+    } else {
+        false
+    };
     if api
+        && !draft
         && model
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
@@ -257,6 +293,10 @@ mod tests {
 
     #[test]
     fn separate_models_from_companions_and_later_shards() {
+        for name in ["DFlash2-Muse.gguf", "Nano-SWIM-S.gguf", "draft.gguf"] {
+            assert!(candidate(Path::new(name), Kind::Dflash));
+            assert!(!candidate(Path::new(name), Kind::Model));
+        }
         for name in ["My Model.spud", "Qwen4-00001-of-00002.GGUF", "Muse.gguf"] {
             assert!(candidate(Path::new(name), Kind::Model));
         }

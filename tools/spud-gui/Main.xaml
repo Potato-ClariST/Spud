@@ -493,6 +493,8 @@
                 <TextBlock Text="{DynamicResource UI.StartupHint}" Margin="21,4,0,0" Style="{StaticResource Muted}"/>
                 <Expander Header="{DynamicResource UI.Companions}" Margin="0,16,0,0">
                   <StackPanel>
+                    <DockPanel Margin="0,10,0,6"><TextBlock Text="{DynamicResource UI.DFlashLabel}" Width="145" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" x:Name="DFlashBrowse" Content="{DynamicResource UI.Browse}"/><TextBox x:Name="DFlash" Margin="0,0,8,0" AutomationProperties.Name="{DynamicResource UI.DFlashLabel}"/></DockPanel>
+                    <TextBlock Text="{DynamicResource UI.DFlashHint}" TextWrapping="Wrap" Style="{StaticResource Muted}"/>
                     <DockPanel Margin="0,10,0,6"><TextBlock Text="{DynamicResource UI.Vision}" Width="145" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" x:Name="ProjectorBrowse" Content="{DynamicResource UI.Browse}"/><TextBox x:Name="Projector" Margin="0,0,8,0"/></DockPanel>
                     <DockPanel><TextBlock Text="Nano MTP" Width="145" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" x:Name="DraftBrowse" Content="{DynamicResource UI.Browse}"/><TextBox x:Name="Draft" Margin="0,0,8,0"/></DockPanel>
                   </StackPanel>

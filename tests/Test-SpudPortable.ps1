@@ -31,7 +31,7 @@ if ((Get-FileHash $manifestPath).Hash -ne (Get-FileHash ($zip.FullName+'.manifes
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 if ($ExpectedCommit -and $manifest.commit -cne $ExpectedCommit) { throw 'Unexpected release commit.' }
 if ($manifest.schema -ne 1 -or $manifest.commit -cnotmatch '^[a-f0-9]{40}$' -or $manifest.version -ne $version -or
-    $manifest.target -ne 'x86_64-pc-windows-msvc' -or ($manifest.features -join ',') -ne 'spud/portable,spud-pack/portable') {
+    $manifest.target -ne 'x86_64-pc-windows-msvc' -or ($manifest.features -join ',') -ne 'spud/portable,spud/dflash-eval,spud-pack/portable') {
     throw 'Invalid release metadata.'
 }
 $payload = @(Get-ChildItem $dir -File -Force -Recurse | Where-Object FullName -ne $manifestPath |
@@ -93,6 +93,10 @@ try {
     }
     $help = & "$dir\Spud.cmd" --help
     if ($LASTEXITCODE -or !($help -match 'chat \[OPTIONS\]')) { throw 'Browser launcher failed.' }
+    foreach ($action in 'serve','plan','optimize','chat') {
+        $usage = & "$dir\spud.exe" $action --help
+        if ($LASTEXITCODE -or !($usage -match '--dflash2')) { throw "Missing DFlash-2 support in $action." }
+    }
     if ($Hardware) {
         $report = & "$dir\spud.exe" hardware --json | ConvertFrom-Json
         if ($LASTEXITCODE -or $report.hip_source -ne 'windows-driver' -or !$report.device_supported -or

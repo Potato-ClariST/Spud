@@ -5,7 +5,7 @@
 Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語言模型（LLM）推理引擎及桌面控制台（**Spud Console**）。毋須開啟終端機，即可在圖形介面下載支援的 GGUF 模型、啟動相容 OpenAI 的本機伺服器，並即時在瀏覽器展開對話。
 
 > [!IMPORTANT]
-> **硬件支援範圍（v0.1.1）：** Spud **僅支援 AMD `gfx1201` GPU**。目前已在 **Radeon RX 9070 XT（16 GB）** 完成測試，RX 9070 的獨立測試尚待完成，不支援其他 GPU 架構。
+> **硬件支援範圍（v0.1.2）：** Spud **僅支援 AMD `gfx1201` GPU**。目前已在 **Radeon RX 9070 XT（16 GB）** 完成測試，RX 9070 的獨立測試尚待完成，不支援其他 GPU 架構。
 
 ---
 
@@ -36,6 +36,8 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 ### 從終端機啟動
 
 在終端機執行 HIP 版 `spud.exe` 或輸入 `spud menu`，用數字選擇瀏覽器聊天或本機 API 伺服器、相容的 GPU、模型、上下文長度（64K、128K、256K、512K 或 1M）及連接埠。按 Enter 接受預設值，輸入 0 退出。實際可用的上下文長度取決於模型及可用記憶體。
+
+文字生成可在選單或 Spud Console 的 **模型 → 草稿模型與 GGUF 附檔** 選擇相容的 **DFlash-2 草稿模型**。安裝版及便攜版均支援 Muse，Nano SWIM-S 為預覽功能。草稿模型需另外下載。如要使用視覺功能，請留空草稿模型欄位。[設定及 CLI 示例](docs/configuration.md#optional-dflash-2-draft-model)。
 
 選單會列出上次聊天使用的模型，並搜尋目前目錄、程式所在目錄及兩者下的 `model` 和 `models` 子目錄。可用 **Browse** 選取其他位置的 GGUF 或 Spud 模型。請將所需的 PLE 檔放在模型旁邊。以 GGUF 啟動本機 API 時，可另行選擇 Muse 或 Nano 的視覺投影檔，以及 Nano 的 MTP 檔。預設不載入這些額外檔案。原有指令及重新導向輸入輸出的用法維持不變。
 

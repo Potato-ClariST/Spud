@@ -17,6 +17,7 @@ mod settings;
 #[cfg(feature = "hip")]
 use settings::{settings, valid_id};
 
+mod describe;
 #[cfg(test)]
 mod fixture;
 struct Entry {
@@ -24,6 +25,7 @@ struct Entry {
     path: PathBuf,
     ple: Option<PathBuf>,
     directory: [u8; 32],
+    video: bool,
     vision: bool,
     context: usize,
 }
@@ -150,13 +152,14 @@ impl ModelRegistry {
                 );
                 plan::tiers::check_nemochonk(&pack)?;
             }
+            let mut video = false;
             let external = first.is_none() && options.limits.mmproj.is_some();
             if let Some(path) = options.limits.mmproj.as_deref().filter(|_| external) {
                 ensure!(
                     options.vision_device != crate::resident::vision::Device::Cpu,
                     "external projectors require HIP vision"
                 );
-                crate::resident::vision::Projector::open(path, &pack.spec)?;
+                video = crate::resident::vision::Projector::open(path, &pack.spec)?.video();
             }
             let vision = external || crate::resident::vision::supported(&pack);
             #[cfg(feature = "dflash-eval")]
@@ -166,6 +169,7 @@ impl ModelRegistry {
                 path,
                 ple,
                 directory: pack.registration()?,
+                video: video && vision,
                 context: usize::try_from(effective.limits.ctx)?,
                 vision,
             });
@@ -229,17 +233,6 @@ impl ModelRegistry {
     }
     pub(super) fn context(&self, id: &str) -> Option<usize> {
         Some(self.info(self.lookup(id)?, self.status()).context)
-    }
-    fn describe(&self, index: usize, active: Option<Status>, workspace: bool) -> Value {
-        let info = self.info(index, active);
-        let loaded = active.is_some_and(|s| s.index == index);
-        let mut item = json!({"id":self.entries[index].id,"object":"model","created":0,"owned_by":"spud",
-            "vision":info.vision,"context_length":info.context,"loaded":loaded,
-            "status":if loaded{"loaded"}else{"unloaded"}});
-        if workspace {
-            item["workspace_queue"] = json!(true);
-        }
-        item
     }
     pub(super) fn list(&self, workspace: bool) -> Vec<Value> {
         let active = self.status();

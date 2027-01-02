@@ -69,74 +69,10 @@ pub(super) fn grid(a: u32, b: u32, limit: usize, muse: bool) -> Result<(usize, u
     Ok((w, ((y * scale) as usize).clamp(1, cap / w)))
 }
 
+mod media;
 mod weights;
 
 impl Projector {
-    pub fn append(
-        &self,
-        images: &mut Vec<Image>,
-        url: &str,
-        ids: &mut Vec<u32>,
-        max: usize,
-        budget: &mut Budget,
-    ) -> Result<()> {
-        use image_crate::ImageDecoder;
-        let digest: [u8; 32] = Sha256::digest(url.as_bytes()).into();
-        let cached = budget.take(digest);
-        let mut decoder = None;
-        let (w, h) = if let Some(hit) = &cached {
-            (hit.w, hit.h)
-        } else {
-            let input = image::decoder(url)?;
-            let (a, b) = input.dimensions();
-            decoder = Some(input);
-            grid(a, b, max, self.muse)?
-        };
-        let separators = if self.muse { 0 } else { h - 1 };
-        let slots = w * h + separators + if self.muse { 2 } else { 1 };
-        budget.reserve(
-            ids.len(),
-            slots,
-            w * h * 28 * 28 * 3 + (w * h + separators) * self.h * 4,
-        )?;
-        if self.muse {
-            ids.push(200080);
-        }
-        if let Some(mut hit) = cached {
-            hit.start = ids.len();
-            images.push(hit);
-        } else {
-            let src = image::decode(decoder.context("missing image")?)?;
-            let rgb = imageops::resize(
-                &src,
-                (w * 28) as u32,
-                (h * 28) as u32,
-                if self.muse {
-                    imageops::FilterType::Lanczos3
-                } else {
-                    imageops::FilterType::CatmullRom
-                },
-            );
-            images.push(Image {
-                start: ids.len(),
-                w,
-                h,
-                digest,
-                rgb,
-                embedding: vec![],
-                backend: None,
-            });
-        }
-        for y in 0..h {
-            if y > 0 && !self.muse {
-                ids.push(12);
-            }
-            ids.extend(std::iter::repeat_n(if self.muse { 200092 } else { 10 }, w));
-        }
-        ids.push(if self.muse { 200081 } else { 13 });
-        Ok(())
-    }
-
     fn buffers(&self, n: usize) -> [usize; 7] {
         let (d, f) = (self.d, self.f);
         let pack = ((n + 64) * f * 36 / 32)
@@ -204,21 +140,25 @@ impl Projector {
                 let k = up.floats(n * d, n * d);
                 let v = up.floats(2 * n * d, n * d);
                 let gate = if self.muse { x } else { gate };
-                let mut pixels = Vec::with_capacity(n * 588);
-                for t in 0..n {
-                    for c in 0..3 {
-                        for y in 0..14 {
-                            for u in 0..14 {
-                                let rgb = image.rgb.get_pixel(
-                                    (14 * (t % width) + u) as u32,
-                                    (14 * (t / width) + y) as u32,
-                                );
-                                pixels.push((rgb[c] as f32 / 255. - self.mean[c]) / self.std[c]);
+                let upload = |frame: &RgbImage| -> Result<()> {
+                    let mut pixels = Vec::with_capacity(n * 588);
+                    for t in 0..n {
+                        for c in 0..3 {
+                            for y in 0..14 {
+                                for u in 0..14 {
+                                    let rgb = frame.get_pixel(
+                                        (14 * (t % width) + u) as u32,
+                                        (14 * (t / width) + y) as u32,
+                                    );
+                                    pixels
+                                        .push((rgb[c] as f32 / 255. - self.mean[c]) / self.std[c]);
+                                }
                             }
                         }
                     }
-                }
-                tmp.upload(&pixels)?;
+                    tmp.upload(&pixels)
+                };
+                upload(&image.rgb)?;
                 let mut buf = vec![0u8; 4 << 20];
                 let mut pass = Pass {
                     g,
@@ -232,6 +172,9 @@ impl Projector {
                 // occupies both time slots. Older files already store W0 + W1.
                 pass.patch("v.patch_embd.weight", tmp, x, n)?;
                 if self.muse && self.weights.entries.contains_key("v.patch_embd.weight.1") {
+                    if let Some(next) = &image.second {
+                        upload(next)?;
+                    }
                     pass.patch("v.patch_embd.weight.1", tmp, q, n)?;
                     act::apply(g, x, n * d, Op::Add(q))?;
                 }

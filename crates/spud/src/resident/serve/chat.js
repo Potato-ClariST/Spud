@@ -52,12 +52,14 @@ const chats = new Map();
 const headers = {};
 let settings = {...defaults}, db, current, model, active;
 const files = find('#files'), attach = find('#attach'), previews = find('#attachments');
+let canReadVideo = false;
 let pendingImages = [], reading = false, requestBytes = 8 * 1024 * 1024;
 
 function thumbnail(parent, url) {
   const image = add(parent, 'img');
-  image.alt = 'Attached image';
-  image.src = url;
+  image.alt = typeof url === 'string' ? 'Attached image' : 'Video preview';
+  image.src = typeof url === 'string' ? url : url.frames[0];
+  if (typeof url !== 'string') parent.append(' Video · ' + url.frames.length + ' frames ');
 }
 
 function showAttachments(images) {
@@ -76,6 +78,60 @@ function showAttachments(images) {
   resize();
 }
 
+function attachmentBytes(item) {
+  return typeof item === 'string' ? item.length : item.frames.reduce((n, s) => n + s.length, 0);
+}
+
+// The browser decodes the local file. The model receives timestamped
+// temporal pairs. Never send an object URL or a filesystem path.
+async function sampleVideo(file, budget) {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.preload = 'auto';
+  const url = URL.createObjectURL(file);
+  const wait = (event, start) => new Promise((resolve, reject) => {
+    const finish = error => {
+      clearTimeout(timer);
+      video.removeEventListener(event, ready);
+      video.removeEventListener('error', failed);
+      if (error) reject(error); else resolve();
+    };
+    const ready = () => finish();
+    const failed = () => finish(Error('Cannot decode this video. Try a browser-supported MP4 or WebM file.'));
+    const timer = setTimeout(failed, 15000);
+    video.addEventListener(event, ready);
+    video.addEventListener('error', failed);
+    start();
+  });
+  try {
+    await wait('loadeddata', () => { video.src = url; });
+    const {duration, videoWidth:w, videoHeight:h} = video;
+    if (!Number.isFinite(duration) || duration <= 0 || !w || !h || duration > 60000)
+      throw Error('Video requires a finite duration of up to 60000 seconds.');
+    const fps = Math.min(2, 600 / duration);
+    const count = Math.min(600, Math.max(1, Math.ceil(duration * fps)));
+    const scale = Math.min(1, 1920 / Math.max(w,h), 1080 / Math.min(w,h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d');
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+      if (i) await wait('seeked', () => { video.currentTime = i / fps; });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = canvas.toDataURL('image/jpeg', 0.9);
+      budget -= frame.length;
+      if (budget < 0) throw Error('Video frames exceed the request limit. Choose a shorter clip.');
+      frames.push(frame);
+    }
+    return {type:'video_frames', frames, fps};
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function loadFiles(items) {
   if (reading || active || attach.hidden || !items.length) return;
   reading = true;
@@ -84,9 +140,15 @@ async function loadFiles(items) {
   try {
     notice.textContent = '';
     const history = (current?.turns || []).flatMap(t => t.images || []);
-    let bytes = [...history,...original].reduce((n,url) => n + url.length, 0);
+    let bytes = [...history,...original].reduce((n,url) => n + attachmentBytes(url), 0);
     const images = [...original];
     for (const file of items) {
+      if (canReadVideo && file.type.startsWith('video/')) {
+        const video = await sampleVideo(file, requestBytes - bytes);
+        bytes += attachmentBytes(video);
+        images.push(video);
+        continue;
+      }
       if (!['image/png','image/jpeg'].includes(file.type)) throw Error('Choose a PNG or JPEG image.');
       bytes += 4 * Math.ceil(file.size / 3) + ('data:' + file.type + ';base64,').length;
       if (bytes > requestBytes) throw Error('Images exceed the request limit of ' + (requestBytes / 1048576) + ' MiB.');
@@ -493,7 +555,7 @@ chat.onsubmit = event => {
 
 function userContent(prompt, images) {
   if (!images?.length) return prompt;
-  const parts = images.map(url => ({type:'image_url', image_url:{url}}));
+  const parts = images.map(url => typeof url === 'string' ? {type:'image_url', image_url:{url}} : url);
   if (prompt) parts.push({type:'text', text:prompt});
   return parts;
 }
@@ -662,6 +724,10 @@ async function connect(event) {
     requestBytes = catalog.max_request_bytes || 8 * 1024 * 1024;
     model = info.id;
     attach.hidden = !info.vision;
+    canReadVideo = !!(info.vision && info.video_frames);
+    files.accept = 'image/png,image/jpeg' + (canReadVideo ? ',video/*' : '');
+    attach.title = canReadVideo ? 'Attach images or a video (visual content only)' : 'Attach PNG or JPEG';
+    attach.setAttribute('aria-label', canReadVideo ? 'Attach images or video' : 'Attach images');
     capacity = info.context_length;
     if (capacity) controls.elements.max_tokens.max = capacity;
     output.disabled = false;

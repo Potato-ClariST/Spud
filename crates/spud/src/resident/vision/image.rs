@@ -5,6 +5,7 @@ pub(in crate::resident) struct Image {
     pub(super) h: usize,
     pub(super) digest: [u8; 32],
     pub(super) rgb: RgbImage,
+    pub(super) second: Option<RgbImage>,
     pub(super) embedding: Vec<f32>,
     pub(super) backend: Option<Device>,
 }
@@ -146,6 +147,7 @@ pub(in crate::resident) fn append_bounded(
         h,
         digest: Sha256::digest(url.as_bytes()).into(),
         rgb,
+        second: None,
         embedding: vec![],
         backend: None,
     });
@@ -176,6 +178,7 @@ pub(in crate::resident) fn reuse_prefix(
         h,
         digest,
         rgb: RgbImage::new(0, 0),
+        second: None,
         embedding: vec![],
         backend: None,
     };
@@ -245,7 +248,13 @@ pub(in crate::resident) fn prompt(
     let mut images = vec![];
     let encoder = crate::chat::Encoder::for_model(pack.spec(), &pack.inventory().tokenizer)?;
     let prompt = encoder.encode_with(&mut request, |url, ids| match external {
-        Some(p) => p.append(&mut images, url, ids, FULL_HD, &mut Budget::new(usize::MAX)),
+        Some(p) => p.append(
+            &mut images,
+            (url, None),
+            ids,
+            FULL_HD,
+            &mut Budget::new(usize::MAX),
+        ),
         None => append(&mut images, url, ids),
     })?;
     Ok((prompt.ids, images))

@@ -97,6 +97,13 @@ impl Request {
             if let Some(items) = m.content.as_array() {
                 for item in items {
                     match item["type"].as_str() {
+                        Some("video_frames") if m.role == "user" => ensure!(
+                            item["frames"]
+                                .as_array()
+                                .is_some_and(|f| (1..=600).contains(&f.len())
+                                    && f.iter().all(serde_json::Value::is_string)),
+                            "video_frames requires 1 to 600 frame data URLs"
+                        ),
                         Some("image_url") if m.role == "user" => ensure!(
                             item["image_url"]["url"]
                                 .as_str()
@@ -306,6 +313,7 @@ fn call_body(call: &Value) -> Result<String> {
 }
 
 mod dialect;
+mod media;
 mod template;
 mod tool;
 pub use dialect::{ChatDialect, ChatMlDialect, Qwen4Dialect, ToolCall};
@@ -358,15 +366,6 @@ impl Encoder {
     }
     pub fn encode(&self, request: &mut Request) -> Result<Prompt> {
         self.encode_with(request, |_, _| bail!("image input requires vision serving"))
-    }
-
-    pub fn encode_with(
-        &self,
-        request: &mut Request,
-        mut image: impl FnMut(&str, &mut Vec<u32>) -> Result<()>,
-    ) -> Result<Prompt> {
-        request.normalize()?;
-        self.1.render(self, request, &mut image)
     }
 
     fn qwen_prompt(&self, request: &Request, image: &mut dialect::ImageSink<'_>) -> Result<Prompt> {
@@ -424,6 +423,7 @@ impl Encoder {
                             part["image_url"]["url"]
                                 .as_str()
                                 .context("missing image_url.url")?,
+                            None,
                             &mut out,
                         )?;
                     } else if let Some(s) = part.as_str() {

@@ -29,11 +29,11 @@ impl Turn {
         let mut images = vec![];
         let mut budget = job.request.image_budget(ctx);
         budget.reuse(previous);
-        let prompt = encoder.encode_with(&mut job.request.chat, |url, ids| {
+        let prompt = encoder.encode_media(&mut job.request.chat, |url, second, ids| {
             ensure!(!job.reply.closed(), "cancelled during image preparation");
             let adapter =
                 projector.ok_or_else(|| anyhow::anyhow!("image input requires --mmproj"))?;
-            adapter.append(&mut images, url, ids, image_limit, &mut budget)
+            adapter.append(&mut images, (url, second), ids, image_limit, &mut budget)
         })?;
         if !images.is_empty() {
             let hits = images.iter().filter(|im| im.projected()).count();

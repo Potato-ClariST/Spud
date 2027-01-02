@@ -29,13 +29,21 @@ KERNEL void aux_shuffle(const float *x,float *out,U width,U d){
 }
 KERNEL void aux_position(float *x,const float *table,U width,U height) {
     U i=blockIdx.x*256+threadIdx.x,t=i/1536;
-    float a=fminf(31.f,fmaxf(0.f,(float(t/width)+0.5f)*32.f/height-0.5f));
-    float b=fminf(31.f,fmaxf(0.f,(float(t%width)+0.5f)*32.f/width-0.5f));
-    U l=U(a),r=min(l+1,31u),u=U(b),v=min(u+1,31u);
+    // Muse grid_sample uses (height,width) as (x,y), half-pixel centers
+    // and zero padding. A clamped sample alone overweights boundary patches.
+    float a=(float(t/width)+0.5f)*32.f/height-0.5f;
+    float b=(float(t%width)+0.5f)*32.f/width-0.5f;
+    int l=int(floorf(a)), u=int(floorf(b));
     table+=i%1536;
     a-=l;b-=u;
-    x[i]+=(1-b)*((1-a)*table[(32*u+l)*1536]+a*table[(32*u+r)*1536])
-            +b*((1-a)*table[(32*v+l)*1536]+a*table[(32*v+r)*1536]);
+    float p=0.f;
+    #pragma unroll
+    for(int j=0;j<2;++j)
+        #pragma unroll
+        for(int k=0;k<2;++k)
+            if(U(l+k)<32u && U(u+j)<32u)
+                p+=(j?b:1-b)*(k?a:1-a)*table[(32*(u+j)+l+k)*1536];
+    x[i]+=p;
 }
 
 // One wave handles a full query head. Each lane holds three or four

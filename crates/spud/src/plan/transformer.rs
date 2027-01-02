@@ -33,9 +33,25 @@ pub(crate) fn buffers(
     spec: &spud_format::ModelSpec,
     tile: impl Into<tiers::Tile>,
 ) -> Result<[usize; 13]> {
+    buffers_for(spec, tile.into(), 3)
+}
+
+/// Verification preserves 128 attention partitions per input row.
+pub(crate) fn verification_buffers(
+    spec: &spud_format::ModelSpec,
+    rows: usize,
+) -> Result<[usize; 13]> {
+    buffers_for(spec, rows.into(), rows.max(3))
+}
+
+fn buffers_for(
+    spec: &spud_format::ModelSpec,
+    tile: tiers::Tile,
+    verify: usize,
+) -> Result<[usize; 13]> {
     let tiers::Tile {
         rows: tile, half, ..
-    } = tile.into();
+    } = tile;
     let rules = spec
         .dense_rules
         .as_ref()
@@ -69,7 +85,7 @@ pub(crate) fn buffers(
         tile * kv * 4,
         (tile * q.max(f) * 4).max(operand(h)),
         tile * q.max(f) * 4,
-        (tile.max(128 * 3) * partial * 4)
+        (tile.max(128 * verify) * partial * 4)
             .max(pack)
             .max(16 * 1024 * 8),
         spec.vocab_size * 4,

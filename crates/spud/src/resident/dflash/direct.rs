@@ -13,7 +13,7 @@ use anyhow::{Context, Result, ensure};
 use spud_format::{PositionEncoding, TransformerLayer, layout::Encoding};
 use std::collections::HashMap;
 const TILE: usize = 128;
-const MASKS: usize = 2;
+pub(in crate::resident) const MAX_GUESSES: usize = 8;
 
 /// Limit verification to a contiguous prefix. A low first score gap
 /// favors an ordinary target step, a second proposal needs two decisive
@@ -146,6 +146,7 @@ impl Geometry {
 }
 pub(in crate::resident) struct Flash {
     shape: Geometry,
+    pub(in crate::resident) guesses: usize,
     // Before the first proposal, wholly evicted tiles need no draft KV.
     pub(in crate::resident) prompt_end: usize,
     pub(in crate::resident) adaptive: bool,
@@ -211,7 +212,7 @@ impl Flash {
         (masks, compact): (usize, bool),
     ) -> Result<Vec<u32>> {
         let s = self.shape;
-        ensure!((1..=MASKS).contains(&masks) && (anchor as usize) < s.vocab);
+        ensure!((1..=self.guesses).contains(&masks) && (anchor as usize) < s.vocab);
         // Only a causal block can be cut short without changing earlier rows.
         let n = if s.causal { masks + 1 } else { s.block };
         let mut tokens = [self.mask; 16];

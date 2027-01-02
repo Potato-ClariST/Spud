@@ -44,13 +44,13 @@ impl Turn {
 
 /// Retain the position before the final prompt token. This lets both workers
 /// regenerate logits on an exact prefix hit without keeping a copy of them.
-pub(super) fn prefill(
+pub(super) fn prefill_prefix(
     device: &mut impl Target,
     ids: &[u32],
     prefix: &mut Vec<u32>,
     reuse: bool,
     reply: &Reply,
-) -> Result<(Instant, usize)> {
+) -> Result<Instant> {
     let start = Instant::now();
     device.prepare_prompt(ids.len());
     let cached = device.position();
@@ -71,8 +71,19 @@ pub(super) fn prefill(
         device.save()?;
         prefix.extend_from_slice(&ids[..split]);
     }
-    device.ingest(&ids[split..], true, || reply.closed())?;
-    Ok((start, device.begin_decode()?))
+    Ok(start)
+}
+
+/// The final prompt token uses the decode workspace. A staged target can
+/// retain its weights here instead of transferring them again for decode.
+pub(super) fn finish_prefill(
+    device: &mut impl Target,
+    ids: &[u32],
+    reply: &Reply,
+) -> Result<usize> {
+    ensure!(device.position() + 1 == ids.len());
+    device.ingest(&ids[ids.len() - 1..], true, || reply.closed())?;
+    device.begin_decode()
 }
 
 pub(super) fn lookup(

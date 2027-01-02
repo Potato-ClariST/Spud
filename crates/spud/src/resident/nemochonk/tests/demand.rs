@@ -33,21 +33,29 @@ fn device_nano_demand_replay() -> Result<()> {
     let ids: Vec<u32> = (0..2400).map(|i| 1000 + i * 7919 % 50000).collect();
     let mut reference = Vec::new();
     let mut logits = vec![0f32; model.spec.vocab_size];
-    for (ways, seed) in [
-        (0, false),
-        (4, false),
-        (24, false),
-        (32, false),
-        (32, true),
-        (64, false),
+    let mut scratch_only = 0;
+    for (ways, seed, tail) in [
+        (0, false, false),
+        (4, false, false),
+        (24, false, false),
+        (32, false, false),
+        (32, true, false),
+        (64, false, false),
+        (64, false, true),
     ] {
         rt.gpu.policy.matrix.seed_empty = seed;
         rt.reset_state()?;
         rt.gpu.policy.matrix.read_ways = ways.min(32);
         rt.gpu.policy.matrix.pair_wide = ways > 32;
         rt.traffic = Default::default();
+        rt.loan_end = tail.then_some(ids.len());
         rt.forward(&ids[..2048], false, || false)?;
         rt.warm()?;
+        if tail {
+            ensure!(scratch_only != 0 && rt.borrowed > scratch_only);
+        } else if ways == 64 {
+            scratch_only = rt.borrowed;
+        }
         if ways == 64 {
             ensure!(rt.pair_ways() > 32 * rt.spec.expert_count() / rt.spec.num_experts());
         }
@@ -129,13 +137,16 @@ fn device_nano_demand_replay() -> Result<()> {
             }
         }
         ensure!(rejected > 0);
+        if ways == 64 {
+            ensure!(rt.online == 0, "GPU and host replacement overlapped");
+        }
         ensure!(rt.committed.take() == expected, "learned rejected routes");
         if ways != 0 {
             ensure!(rt.traffic.demand.iter().all(|n| *n > 0));
         }
         eprintln!(
             "PAIR_REPLAY {}",
-            serde_json::json!({"preload":preload,"ways":ways,"slots":rt.pair_ways(),"seed_empty":seed,"rows":rows,"rejected":rejected,
+            serde_json::json!({"preload":preload,"tail":tail,"ways":ways,"slots":rt.pair_ways(),"seed_empty":seed,"rows":rows,"rejected":rejected,
             "hits_fills":rt.traffic.demand,"vocab":logits.len(),"digest":hex::encode(digest.finalize())})
         );
     }

@@ -19,10 +19,11 @@ mod dynamic;
 #[cfg(feature = "matrix-trial")]
 mod pairs;
 mod pool;
+pub(super) use crate::ops::workspace::Pool;
 pub(super) use dynamic::Dynamic;
 #[cfg(feature = "matrix-trial")]
 pub(super) use pairs::PairLoan;
-pub(super) use pool::{PageBatch, Pool};
+pub(super) use pool::PageBatch;
 
 mod priority;
 pub(super) use priority::promotions;

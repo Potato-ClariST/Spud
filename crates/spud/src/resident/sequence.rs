@@ -342,6 +342,9 @@ mod tests {
         }
         #[cfg(feature = "dflash-eval")]
         fn draft_window(&self, anchor: u32, masks: usize, _: bool) -> Result<Vec<u32>> {
+            if anchor >= 100 {
+                return Ok((1..=masks).map(|i| anchor + i as u32).collect());
+            }
             assert_eq!(masks, 2);
             if anchor == 4 {
                 Ok(vec![5, 6])
@@ -360,6 +363,20 @@ mod tests {
             _: impl FnMut() -> bool,
         ) -> Result<Vec<u32>> {
             assert_eq!(draws.len(), ids.len());
+            if ids[0] >= 100 {
+                assert!((2..=3).contains(&ids.len()));
+                let mut out = vec![];
+                for (&id, draw) in ids.iter().zip(draws) {
+                    assert_eq!(draw.uniform, self.pos as f32 / 16.);
+                    self.pos += 1;
+                    if self.pos == self.verified {
+                        out.push(99);
+                        break;
+                    }
+                    out.push(id + 1);
+                }
+                return Ok(out);
+            }
             if draws[0].top != 1 {
                 let row = self.verified;
                 assert_eq!(ids, if row == 0 { &[4, 5, 6] } else { &[99, 7, 8] });
@@ -377,6 +394,39 @@ mod tests {
             self.verified += 1;
             Ok(vec![5, 99])
         }
+    }
+    #[cfg(feature = "dflash-eval")]
+    #[test]
+    fn wide_draft_does_not_commit_past_a_chunk_correction() -> Result<()> {
+        for guesses in 1..=8 {
+            for stop in 1..=guesses + 2 {
+                let mut model = Mock {
+                    pos: 0,
+                    tiles: vec![],
+                    verified: stop,
+                };
+                let mut lookup = crate::resident::lookup::Lookup::new(false, &[], 16, true);
+                lookup.draft_width(guesses, 3);
+                assert!(lookup.advance(
+                    &mut model,
+                    100,
+                    15,
+                    |i| crate::ops::sample::Draw {
+                        uniform: i as f32 / 16.,
+                        ..crate::ops::sample::GREEDY
+                    },
+                    |_| false,
+                    || false
+                )?);
+                let kept = stop.min(guesses + 1);
+                assert_eq!(model.pos, kept);
+                let expected: Vec<_> = (1..=kept)
+                    .map(|i| if i == stop { 99 } else { 100 + i as u32 })
+                    .collect();
+                assert_eq!(lookup.pending, expected);
+            }
+        }
+        Ok(())
     }
     #[cfg(feature = "dflash-eval")]
     #[test]

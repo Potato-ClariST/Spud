@@ -12,7 +12,9 @@ struct DraftTime {
     rounds: usize,
     shortlist_rounds: usize,
     // Number of guesses that actually entered verification after filtering.
-    widths: [usize; 3],
+    widths: Vec<usize>,
+    batch_rows: usize,
+    batches: usize,
     verified_rows: usize,
     proposal_s: f64,
     verification_s: f64,
@@ -40,13 +42,24 @@ impl Lookup {
             (Index::new(), ids)
         });
         Self {
-            flash: flash.then(DraftTime::default),
+            flash: flash.then(|| DraftTime {
+                widths: vec![0; 3],
+                batch_rows: 3,
+                ..Default::default()
+            }),
             #[cfg(feature = "dflash-eval")]
             shortlist: None,
             state,
             pending: VecDeque::new(),
             proposed: 0,
             accepted: 0,
+        }
+    }
+    #[cfg(feature = "dflash-eval")]
+    pub fn draft_width(&mut self, guesses: usize, batch_rows: usize) {
+        if let Some(time) = &mut self.flash {
+            time.widths.resize(guesses + 1, 0);
+            time.batch_rows = batch_rows;
         }
     }
     pub fn mode(&self) -> &'static str {
@@ -82,7 +95,8 @@ impl Lookup {
         if self.state.is_none() && self.flash.is_none() {
             return Ok(false);
         }
-        let width = window(device.position(), left);
+        let capacity = self.flash.as_ref().map_or(3, |t| t.widths.len());
+        let width = window(device.position(), left, capacity);
         if width < 2 {
             return Ok(false);
         }
@@ -112,9 +126,6 @@ impl Lookup {
         );
         if let Some(time) = &mut self.flash {
             time.widths[inputs.len().saturating_sub(1)] += 1;
-            if inputs.len() >= 2 {
-                time.verified_rows += inputs.len();
-            }
         }
         if inputs.len() < 2 {
             return Ok(false);
@@ -123,31 +134,70 @@ impl Lookup {
         let start = self.flash.as_ref().map(|_| Instant::now());
         // Draw by absolute output position. Rejected suffixes never consume
         // random numbers, including a correction carried into the next round.
-        let mut draws = [crate::ops::sample::GREEDY; 3];
+        let mut draws = [crate::ops::sample::GREEDY; 9];
+        ensure!(inputs.len() <= draws.len());
         for (i, d) in draws.iter_mut().enumerate().take(inputs.len()) {
             *d = draw(i);
         }
-        let tokens = device.verify_window(&inputs, &draws[..inputs.len()], cancel)?;
+        // Recurrent targets can only roll back three rows. Verify a wider
+        // draft in successive groups. A correction ends this round, even
+        // at a group boundary. No rejected suffix advances the target.
+        let batch = self.flash.as_ref().map_or(3, |t| t.batch_rows);
+        let mut tokens = Vec::with_capacity(inputs.len());
+        while tokens.len() < inputs.len() {
+            let first = tokens.len();
+            let n = batch_size(inputs.len() - first, batch);
+            let end = first + n;
+            let verified =
+                device.verify_window(&inputs[first..end], &draws[first..end], &mut cancel)?;
+            ensure!(
+                (1..=n).contains(&verified.len()),
+                "invalid verified prefix length"
+            );
+            if let Some(time) = &mut self.flash {
+                time.verified_rows += n;
+                time.batches += 1;
+            }
+            tokens.extend(verified);
+            if tokens.len() != end || end == inputs.len() || tokens.last() != inputs.get(end) {
+                break;
+            }
+        }
         if let (Some(time), Some(start)) = (&mut self.flash, start) {
             time.verification_s += start.elapsed().as_secs_f64();
         }
-        ensure!(
-            (1..=inputs.len()).contains(&tokens.len()),
-            "invalid verified prefix length"
-        );
         self.accepted += tokens.len() - 1;
         self.pending.extend(tokens);
         Ok(true)
     }
 }
 /// Stay inside a single attention split count, including the anchor.
-fn window(pos: usize, left: usize) -> usize {
-    (16 - pos % 16).min(left).min(3)
+fn window(pos: usize, left: usize, capacity: usize) -> usize {
+    (16 - pos % 16).min(left).min(capacity)
+}
+
+fn batch_size(left: usize, max: usize) -> usize {
+    // Nano's verifier requires two or three rows, never a lone last row.
+    if left == max + 1 {
+        max - 1
+    } else {
+        left.min(max)
+    }
 }
 
 #[test]
 fn verify_window_respects_split_and_remaining_output() {
-    assert_eq!(window(15, 10), 1);
-    assert_eq!(window(16, 10), 3);
-    assert_eq!(window(16, 1), 1);
+    assert_eq!(window(15, 10, 9), 1);
+    assert_eq!(window(16, 10, 3), 3);
+    assert_eq!(window(16, 1, 9), 1);
+    assert_eq!(window(16, 10, 9), 9);
+    assert_eq!(window(11, 10, 9), 5);
+    for width in 2..=9 {
+        let mut left = width;
+        while left > 0 {
+            let n = batch_size(left, 3);
+            assert!((2..=3).contains(&n));
+            left -= n;
+        }
+    }
 }

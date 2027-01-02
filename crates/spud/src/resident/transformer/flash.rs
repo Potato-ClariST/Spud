@@ -85,6 +85,12 @@ impl Runtime {
         let g = &mut self.gpu;
         let bytes = src.0.bytes;
         let flash = src.0.load(g)?;
+        let rows = (flash.guesses + 1).min(4);
+        let sizes = crate::plan::transformer::verification_buffers(&self.spec, rows)?;
+        ensure!(
+            self.tile >= rows && self.work.partial.size() >= sizes[9],
+            "increase the prompt tile for this DFlash2 verification width"
+        );
         self.peaks.update(&guard(self.headroom)?);
         eprintln!(
             "Muse DFlash2 taps {:?}, {} GPU bytes, {} total",

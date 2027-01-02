@@ -8,6 +8,7 @@ pub(super) struct Worker {
     projector: Option<crate::resident::vision::Projector>,
     image_limit: usize,
     lookup: bool,
+    auto_loans: bool,
     draft: bool,
     gpu_sampling: bool,
     #[cfg(feature = "dflash-eval")]
@@ -135,6 +136,7 @@ impl Worker {
             projector,
             image_limit: options.vision_max_tokens as usize,
             lookup: l.ngram,
+            auto_loans: l.auto_tile && l.profile.active() && depth == 0 && !draft,
             draft,
             gpu_sampling: options.samples_on_device(),
             #[cfg(feature = "dflash-eval")]
@@ -258,6 +260,10 @@ impl Worker {
             self.draft && job.request.sampling.can_verify(self.gpu_sampling),
         );
         #[cfg(feature = "dflash-eval")]
+        if let Some(f) = &self.device.flash {
+            lookup.draft_width(f.guesses, 3);
+        }
+        #[cfg(feature = "dflash-eval")]
         if self.shortlist {
             lookup.shortlist = Some(0);
         }
@@ -275,13 +281,19 @@ impl Worker {
         self.device.breakdown.shared_dense_s = 0.0;
         self.device.breakdown.hc_embed_head_s = 0.0;
         let n = prompt.ids.len();
-        let (start, promotions) = direct::prefill(
+        self.device.loan_end = if self.auto_loans && reuse {
+            crate::ops::workspace::Pool::decode_start(n, limit, 5, self.device.ctx)
+        } else {
+            None
+        };
+        let start = direct::prefill_prefix(
             &mut self.device,
             &prompt.ids,
             &mut self.prefix,
             reuse,
             reply,
         )?;
+        let promotions = direct::finish_prefill(&mut self.device, &prompt.ids, reply)?;
         #[cfg(feature = "matrix-trial")]
         if cached == 0
             && reuse
@@ -357,6 +369,7 @@ impl Worker {
             "promotions":promotions,
             "prefill_promotion_bytes":prefill_traffic.promotion_bytes,
             "borrowed_slots":self.device.borrowed,
+            "kv_loan_start": self.device.loan_end,
             "decode_promotions":self.device.online,
             "decode_promotion_gb_per_tok":dt.promotion_bytes as f64/1e9/dec_steps.max(1) as f64,
             "decode_staged_bytes":dt.staged_bytes,

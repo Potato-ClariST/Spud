@@ -57,6 +57,49 @@ impl Group {
         }
         Ok(())
     }
+    pub(super) fn staged(&self) -> bool {
+        self.host.is_some()
+    }
+
+    /// With no competing staged layers the staging slab itself is a replica.
+    pub(super) fn keep_stage(
+        &self,
+        uploads: Option<&std::cell::RefCell<super::super::gpu::WeightUploads>>,
+    ) -> Result<Self> {
+        ensure!(self.staged());
+        self.stage(uploads)?;
+        Ok(Self {
+            matrices: self.matrices.clone(),
+            host: None,
+        })
+    }
+
+    /// Copy complete staged layers only. A miss leaves the original shared
+    /// upload slab in use. Sort large FFN matrices first for deterministic fit.
+    pub(super) fn replica(&self, pool: &mut super::super::residency::Pool) -> Result<Option<Self>> {
+        let Some((host, stage)) = &self.host else {
+            return Ok(None);
+        };
+        let mut trial = pool.clone();
+        let mut order: Vec<_> = self.matrices.iter().collect();
+        order.sort_unstable_by_key(|(key, m)| (std::cmp::Reverse(m.data.size()), *key));
+        let mut matrices = HashMap::new();
+        for (key, m) in order {
+            let Some(data) = trial.take(m.data.size()) else {
+                return Ok(None);
+            };
+            matrices.insert(key.clone(), Matrix { data, ..*m });
+        }
+        for (key, m) in &matrices {
+            let start = (u64::from(self[key].data) - u64::from(*stage)) as usize;
+            m.data.upload(&host[start..start + m.data.size()])?;
+        }
+        *pool = trial;
+        Ok(Some(Self {
+            matrices,
+            host: None,
+        }))
+    }
     pub fn optional(&self, name: &str) -> Option<Span> {
         self.matrices.get(name).map(|m| m.data)
     }
@@ -251,6 +294,7 @@ impl Runtime {
                 half,
                 verify: false,
             },
+            plan.overhead.staging != 0 && plan.draft_gpu != 0,
         )?;
         ensure!(
             gpu.bytes as u64 == plan.overhead.scratch,

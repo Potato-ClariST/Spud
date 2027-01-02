@@ -23,6 +23,7 @@ use spud_reference::WeightSource;
 #[cfg(feature = "dflash-eval")]
 pub(crate) mod flash;
 mod layer;
+mod loan;
 mod placement;
 use placement::Group;
 #[cfg(test)]
@@ -30,6 +31,8 @@ mod tests;
 const HEADROOM: u64 = 2048 << 20;
 
 struct Scratch {
+    /// Contiguous transient rows only. Logits and KV descriptors outlive prefill.
+    rows: Option<Span>,
     ids: Span,
     x: Span,
     norm: Span,
@@ -41,12 +44,39 @@ struct Scratch {
     up: Span,
     partial: Span,
     logits: Span,
+    verification_logits: Option<Span>,
     table: Span,
     /// Rotary angles of the current tile, one part per `rope_kinds` entry.
     angles: Span,
 }
 impl Scratch {
-    fn new(g: &mut Gpu, spec: &ModelSpec, tile: Tile) -> Result<Self> {
+    fn new(g: &mut Gpu, spec: &ModelSpec, tile: Tile, staged: bool) -> Result<Self> {
+        let sizes = crate::plan::transformer::buffers(spec, tile)?;
+        if staged && sizes[..10].iter().all(|s| s.is_multiple_of(256)) {
+            let rows = g.alloc(sizes[..10].iter().sum())?;
+            let mut spans = [rows; 13];
+            let mut offset = 0;
+            for (i, size) in sizes.into_iter().enumerate() {
+                spans[i] = if i < 10 {
+                    let part = rows.part(offset, size);
+                    offset += size;
+                    part
+                } else {
+                    g.alloc(size)?
+                };
+            }
+            let mut work = Self::from_spans(spans);
+            work.rows = Some(rows);
+            return Ok(work);
+        }
+        let mut spans = [g.alloc(sizes[0])?; 13];
+        for (slot, size) in spans[1..].iter_mut().zip(&sizes[1..]) {
+            *slot = g.alloc(*size)?;
+        }
+        Ok(Self::from_spans(spans))
+    }
+
+    fn from_spans(spans: [Span; 13]) -> Self {
         let [
             ids,
             x,
@@ -61,22 +91,24 @@ impl Scratch {
             logits,
             table,
             angles,
-        ] = crate::plan::transformer::buffers(spec, tile)?;
-        Ok(Self {
-            ids: g.alloc(ids)?,
-            x: g.alloc(x)?,
-            norm: g.alloc(norm)?,
-            tmp: g.alloc(tmp)?,
-            q: g.alloc(q)?,
-            k: g.alloc(k)?,
-            v: g.alloc(v)?,
-            gate: g.alloc(gate)?,
-            up: g.alloc(up)?,
-            partial: g.alloc(partial)?,
-            logits: g.alloc(logits)?,
-            table: g.alloc(table)?,
-            angles: g.alloc(angles)?,
-        })
+        ] = spans;
+        Self {
+            rows: None,
+            ids,
+            x,
+            norm,
+            tmp,
+            q,
+            k,
+            v,
+            gate,
+            up,
+            partial,
+            logits,
+            verification_logits: None,
+            table,
+            angles,
+        }
     }
 }
 
@@ -292,9 +324,20 @@ impl Runtime {
         let mut predictions = Vec::new();
         let mut commit = rows;
         if verify {
+            // Share the vocabulary weight reads across verified rows. Keep
+            // sampling in output order so rejected rows consume no draws.
+            let vocab = self.spec.vocab_size;
+            if let Some(out) = a.verification_logits {
+                self.logits(a.x.floats(0, h * rows), rows, out)?;
+            }
             for (j, &draw) in draws.iter().enumerate() {
-                self.logits(a.x.floats(j * h, h), 1, a.logits)?;
-                sample::queue(g, a.logits, a.partial, a.ids.floats(j, 1), draw)?;
+                let logits = if let Some(out) = a.verification_logits {
+                    out.floats(j * vocab, vocab)
+                } else {
+                    self.logits(a.x.floats(j * h, h), 1, a.logits)?;
+                    a.logits
+                };
+                sample::queue(g, logits, a.partial, a.ids.floats(j, 1), draw)?;
             }
             predictions.resize(rows, 0u32);
             a.ids.read(&mut predictions)?;

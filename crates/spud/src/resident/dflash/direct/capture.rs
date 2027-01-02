@@ -36,6 +36,22 @@ impl Flash {
                 && taps.len() <= 5
                 && rows >= 3
         );
+        // The selector has eight waves. Preserve the two-guess default and
+        // keep causal checkpoints on their existing execution path.
+        let guesses = if shape.causal {
+            2
+        } else {
+            std::env::var("SPUD_DFLASH_GUESSES")
+                .unwrap_or_else(|_| "2".into())
+                .parse::<usize>()?
+        };
+        ensure!(
+            (1..=MAX_GUESSES).contains(&guesses),
+            "SPUD_DFLASH_GUESSES must be 1..=8"
+        );
+        // With a wider head, leave 10 MiB for packing. This covers both
+        // the 128-row FP16 tap projection and 32 attention partitions.
+        let pack_bytes = if guesses > 2 { 10 << 20 } else { 12 << 20 };
         let ring = g.alloc(shape.rings())?;
         let slab = g.alloc(shape.work(rows, taps.len()))?;
         let mut offset = 0;
@@ -46,6 +62,7 @@ impl Flash {
         };
         Ok(Self {
             shape,
+            guesses,
             prompt_end: 0,
             adaptive: false,
             w,
@@ -53,7 +70,7 @@ impl Flash {
             ring,
             capture: take(shape.capture_rows(rows) * taps.len() * width),
             taps,
-            pack: take(3 << 20),
+            pack: take(pack_bytes / 4),
             x: take(TILE * width),
             norm: take(TILE * width),
             mixed: take(block * width),
@@ -64,9 +81,18 @@ impl Flash {
             tmp: take(block * width),
             up: take(block * ff),
             gate: take(block * ff),
-            logits: take(MASKS * vocab),
+            logits: take(guesses * vocab),
             ids: take(block),
         })
+    }
+    /// Target verification writes tightly packed rows at the front. Draft
+    /// proposals read the committed ring, never earlier capture rows.
+    pub fn lend_capture(&self, pool: &mut crate::ops::workspace::Pool, rows: usize) {
+        let mut span = self.capture;
+        pool.protect(
+            &mut span,
+            self.capture_rows(rows) * self.taps.len() * self.shape.width * 4,
+        );
     }
     pub fn taps(&self) -> &[usize] {
         &self.taps

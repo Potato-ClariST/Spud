@@ -35,6 +35,12 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 
 ---
 
+### Launch from a terminal
+
+Run the HIP build of `spud.exe` in a terminal, or use `spud menu`. Enter a number to select browser chat or a local API server, a compatible GPU, a model, context length (64K, 128K, 256K, 512K or 1M) and port. Press Enter for the displayed default or 0 to exit. The model and available memory determine which contexts will fit.
+
+The menu lists the last chat model and looks for GGUF and Spud packs in the current and executable directories and their `model` and `models` subfolders. Use **Browse** for other locations. Keep required PLE files beside the model. For a local GGUF API server you can also select an external vision projector for Muse or Nano and an optional Nano MTP file. These companions are opt-in. Existing commands and redirected no-argument invocations keep their usual behavior.
+
 ## Supported Models
 
 Spud is **most deeply optimized for Qwen4** (**Supported**); the other listed model families are currently in **Preview**. Per-model quantizations, download links, memory plans, and setup notes live in separate guides under [`docs/models/`](docs/models.md):

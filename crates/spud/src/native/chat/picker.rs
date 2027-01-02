@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn picker() -> Result<Option<PathBuf>> {
+pub(in crate::native) fn picker() -> Result<Option<PathBuf>> {
     let mut path = vec![0u16; 32768];
     let filter = "GGUF model\0*.gguf\0Spud v2 pack\0*.spud\0\0"
         .encode_utf16()

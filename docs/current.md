@@ -6,7 +6,7 @@ Run `python -B scripts/context.py "Muse FFN decode" --tokens 3000` from the repo
 ## Current codebase
 
 * [CLI source](../crates/spud/src/main.rs) version `0.1.1`. Subcommands below include feature-gated commands; check `spud --help` for a specific binary.
-* `chat`, `optimize`, `hardware`, `bench`, `resident`, `serve`, `chat-tokens`, `plan`, `verify`, `tokenize`, `decode`
+* `chat`, `menu`, `optimize`, `hardware`, `bench`, `resident`, `serve`, `chat-tokens`, `plan`, `verify`, `tokenize`, `decode`
 * Model and matrix formats track the working tree. Run `python -B scripts/project_docs.py --report` for the [operator table](../crates/spud-format/src/capabilities.rs) and versioned experiment summaries. Uncommitted data is not released.
 
 ## Testing rules

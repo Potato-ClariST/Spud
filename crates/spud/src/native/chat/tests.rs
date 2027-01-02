@@ -93,7 +93,7 @@ fn quick_setup_keeps_the_smaller_tile_as_a_fallback() {
 fn contexts_and_bounds() {
     assert_eq!(context("1m"), Ok(1048576));
     assert_eq!(context("262144"), Ok(262144));
-    assert!(context("128K").is_err());
+    assert_eq!(context("128K"), Ok(131072));
     let range = |low, high| optimize::ExpertRange {
         low,
         high,

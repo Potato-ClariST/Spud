@@ -11,6 +11,7 @@ use std::{
 };
 mod calibration;
 pub mod chat;
+pub mod menu;
 pub mod optimize;
 pub(crate) use spud_control::probes;
 fn engine() -> Result<PathBuf> {

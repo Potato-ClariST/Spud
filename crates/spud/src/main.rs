@@ -53,6 +53,9 @@ enum Command {
     /// Open local browser chat with a supported GGUF or Spud v2 pack.
     #[cfg(feature = "hip")]
     Chat(native::chat::Options),
+    /// Choose a GPU, model, context length and local port by number.
+    #[cfg(feature = "hip")]
+    Menu,
     /// Measure, inspect or use a local placement profile.
     #[cfg(feature = "hip")]
     Optimize(native::optimize::Options),
@@ -289,6 +292,13 @@ fn decode(mut pack: Model, mut tokens: Vec<u32>, generate: usize, backend: Backe
 }
 
 fn main() -> Result<()> {
+    #[cfg(feature = "hip")]
+    if std::env::args_os().len() == 1
+        && std::io::IsTerminal::is_terminal(&std::io::stdin())
+        && std::io::IsTerminal::is_terminal(&std::io::stdout())
+    {
+        return native::menu::run();
+    }
     // Retain clap's value sources, including explicit values equal to defaults.
     let command = Cli::command();
     // Only serve accepts a registration in place of a primary pack.
@@ -306,6 +316,8 @@ fn main() -> Result<()> {
     match cli.command {
         #[cfg(feature = "hip")]
         Command::Chat(options) => native::chat::run(options),
+        #[cfg(feature = "hip")]
+        Command::Menu => native::menu::run(),
         #[cfg(feature = "hip")]
         Command::Optimize(options) => native::optimize::run(options),
         #[cfg(feature = "hip")]

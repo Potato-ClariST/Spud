@@ -96,7 +96,7 @@ def formats(text, *, trial=False):
 def commands(text):
     body = match(r'^enum Command \{([\s\S]*?)^}', text, 'CLI Command')
     result = {}
-    for m in re.finditer(r'^    ([A-Z]\w*)\s*(?:\([^\n]*\),|\{([\s\S]*?)^    },)', body, re.M):
+    for m in re.finditer(r'^    ([A-Z]\w*)\s*(?:,|\([^\n]*\),|\{([\s\S]*?)^    },)', body, re.M):
         name = re.sub(r'(?<!^)([A-Z])', r'-\1', m[1]).lower()
         # Only infer long options on inline variants. Flattened clap structs
         # need their own schema, so never infer missing flags for those.

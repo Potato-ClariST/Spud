@@ -64,18 +64,26 @@ impl Worker {
         #[cfg(feature = "dflash-eval")]
         let device = if let Some(src) = source {
             let mut d = device;
-            if let Err(err) = d.install(src) {
-                use crate::resident::run::MemoryPressure;
-                if !matches!(err.downcast_ref(), Some(MemoryPressure::Dxgi)) {
+            let installed = match d.install(src) {
+                Err(err)
+                    if !matches!(
+                        err.downcast_ref(),
+                        Some(crate::resident::run::MemoryPressure::Dxgi)
+                    ) =>
+                {
                     return Err(err);
                 }
-                let live = crate::hip::readings()?;
-                let Some(mib) = plan::draft_retry_mib(live.dxgi_budget, live.dxgi_used, l.gpu_mib)
-                else {
-                    return Err(err);
-                };
+                outcome => outcome,
+            };
+            let live = crate::hip::readings()?;
+            if let Some(mib) = plan::draft_retry_mib(
+                live.dxgi_budget,
+                live.dxgi_used,
+                d.allocated() as u64,
+                l.gpu_mib,
+            ) {
                 eprintln!(
-                    "Muse DFlash-2 exceeded the local DXGI budget. Retrying Auto once with {mib} MiB."
+                    "Muse DFlash-2 has insufficient DXGI headroom. Retrying Auto once with {mib} MiB."
                 );
                 drop(d);
                 let path = options
@@ -88,6 +96,8 @@ impl Worker {
                 retry.configure(limits)?;
                 d = Device::configured(&model, limits.ctx as usize, Some(limits))?;
                 d.install(retry)?;
+            } else {
+                installed?;
             }
             d
         } else {

@@ -169,16 +169,13 @@ impl Runtime {
         }
         if !draws.is_empty() {
             ensure!(outputs == rows && draws.len() == rows);
-            for (row, &draw) in draws.iter().enumerate() {
-                sample::queue(
-                    &self.gpu,
-                    a.logits
-                        .floats(row * self.spec.vocab_size, self.spec.vocab_size),
-                    a.attn_partial,
-                    a.topk_err.floats(1 + row, 1),
-                    draw,
-                )?;
-            }
+            sample::verify(
+                &self.gpu,
+                a.logits.floats(0, rows * self.spec.vocab_size),
+                a.attn_partial,
+                a.topk_err.floats(1, rows),
+                draws,
+            )?;
         }
         self.finish_routes(rows, verify, false)?;
         ensure!(

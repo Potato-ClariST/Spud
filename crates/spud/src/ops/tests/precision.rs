@@ -391,3 +391,44 @@ fn device_shared_iq3_bands() -> Result<()> {
     }
     Ok(())
 }
+
+// The reference uses the original four-row grid. Test the exact packed
+// activation and accumulation contract across the prompt MMQ threshold.
+#[test]
+#[ignore = "requires native gfx1201"]
+fn device_shared_panel_verification() -> Result<()> {
+    let mut g = Gpu::open_dense()?;
+    for (enc, family, k, n) in [
+        (IQ3_XXS, "iq3", 256, 68),
+        (IQ3_XXS, "iq3", 768, 68),
+        (IQ3_XXS, "iq3", 6656, 68),
+        (IQ3_XXS, "iq3", 19968, 68),
+        (Q5_K, "q5k", 6656, 4100),
+        (IQ3_S, "iq3s", 6656, 4100),
+        (IQ2_XS, "iq2xs", 4096, 4100),
+    ] {
+        let group = Group::new(&mut g, k, &[(enc, n)], 9)?;
+        let (m, dst) = group.parts[0];
+        for rows in 2..=9 {
+            g.verifying = true;
+            let x = linear::pack(&g, m, group.input, group.work, rows)?;
+            ensure!(x.layout == 0);
+            g.verifying = false;
+            dispatch::vectors(&g, "reference", (m.enc, m.data), [k, n], x.data, dst, rows)?;
+            g.sync()?;
+            let reference = read(dst, n * rows)?;
+            dst.upload(&vec![f32::NAN; n * rows])?;
+            g.diagnostics.submissions = Some(Default::default());
+            g.verifying = true;
+            linear::project(&g, m, x, dst, rows)?;
+            g.verifying = false;
+            g.sync()?;
+            let label = format!("sp_{family}_verify_{rows}");
+            let kernels = launches(&mut g)?;
+            ensure!(kernels.get(&label) == Some(&1), "{label} K={k} {kernels:?}");
+            let result = read(dst, n * rows)?;
+            ensure!(compare(&format!("{label} K={k}"), &reference, &result) == 0);
+        }
+    }
+    Ok(())
+}

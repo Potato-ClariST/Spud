@@ -252,6 +252,7 @@ extern "C" __global__ void probe_wmma12(const float *a, const float *b,
 // Match the contraction mode of row_sums and pair_row. The later strict
 // sampling block changes Q8_K accumulations by a few low bits.
 #include "kernels/shared/decode/wave_pair.hpp"
+#include "kernels/shared/decode/verify.hpp"
 #endif
 #include "decode.hip"
 #include "prompt.hip"
@@ -274,6 +275,7 @@ extern "C" __global__ void probe_wmma12(const float *a, const float *b,
 #include "attention.hpp"
 #include "kernels/shared/decode/attention/merge_tail.hpp"
 #include "kernels/shared/decode/iq/bands.hpp"
+#include "kernels/shared/decode/iq/verify.hpp"
 #include "kernels/shared/decode/iqs/iqs.hpp"
 #include "kernels/shared/decode/iqs/narrow.hpp"
 #include "kernels/shared/decode/projection_bundle.hpp"

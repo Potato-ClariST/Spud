@@ -186,10 +186,6 @@ impl Worker {
             flash,
         );
         #[cfg(feature = "dflash-eval")]
-        if let Some(f) = &self.device.flash {
-            lookup.draft_width(f.guesses, (f.guesses + 1).min(4));
-        }
-        #[cfg(feature = "dflash-eval")]
         if self.shortlist {
             lookup.shortlist = Some(0);
         }
@@ -206,6 +202,10 @@ impl Worker {
             limit,
             self.auto_loans && (reuse || flash),
             |device| {
+                #[cfg(feature = "dflash-eval")]
+                if let Some(f) = &device.flash {
+                    lookup.dense_draft_width(f.guesses, device.verification_width(f.guesses));
+                }
                 direct::finish_prefill(device, &prompt.ids, reply)?;
                 let prefill = start.elapsed().as_secs_f64();
                 let decoded = direct::Stream {

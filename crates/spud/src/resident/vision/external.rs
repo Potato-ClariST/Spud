@@ -94,6 +94,9 @@ impl Projector {
             Ok(())
         };
         weights.check("v.patch_embd.weight", &[14, 14, 3, d], &[F16, F32])?;
+        if muse && weights.entries.contains_key("v.patch_embd.weight.1") {
+            weights.check("v.patch_embd.weight.1", &[14, 14, 3, d], &[F16, F32])?;
+        }
         norm("v.pre_ln")?;
         for i in 0..layers {
             for name in ["ln1", "ln2"] {
@@ -203,7 +206,7 @@ impl Projector {
             if y > 0 && !self.muse {
                 ids.push(12);
             }
-            ids.extend(std::iter::repeat_n(if self.muse { 200090 } else { 10 }, w));
+            ids.extend(std::iter::repeat_n(if self.muse { 200092 } else { 10 }, w));
         }
         ids.push(if self.muse { 200081 } else { 13 });
         Ok(())
@@ -264,7 +267,13 @@ impl Projector {
                 gain,
                 pack,
             };
-            pass.mul("v.patch_embd", tmp, x, n, 588, d, 0)?;
+            // New Muse projectors split the temporal convolution. A still
+            // occupies both time slots. Older files already store W0 + W1.
+            pass.patch("v.patch_embd.weight", tmp, x, n)?;
+            if self.muse && self.weights.entries.contains_key("v.patch_embd.weight.1") {
+                pass.patch("v.patch_embd.weight.1", tmp, q, n)?;
+                act::apply(g, x, n * d, Op::Add(q))?;
+            }
             if self.muse {
                 let pos = pass.load("v.position_embd.weight")?;
                 g.launch(
@@ -401,6 +410,15 @@ struct Pass<'a> {
 impl Pass<'_> {
     fn load(&mut self, name: &str) -> Result<Span> {
         self.p.weights.load(name, self.stage, self.buf)
+    }
+    fn patch(&mut self, key: &str, x: Span, y: Span, rows: usize) -> Result<()> {
+        let matrix = Matrix {
+            data: self.load(key)?,
+            k: 588,
+            n: self.p.d,
+            enc: self.p.weights.entries[key].encoding,
+        };
+        project(self.g, matrix, x, self.pack, y, rows)
     }
     fn norm(&mut self, key: &str, x: Span, out: Span, n: usize) -> Result<()> {
         let gain = self

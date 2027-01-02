@@ -1,4 +1,35 @@
 use super::*;
+
+#[test]
+#[ignore = "requires native gfx1201"]
+fn muse_position_zero_padding() -> Result<()> {
+    let mut g = Gpu::open()?;
+    let (w, h, d) = (64usize, 16usize, 1536usize);
+    let pos = g.alloc(32 * 32 * d * 4)?;
+    let x = g.alloc(w * h * d * 4)?;
+    let table: Vec<f32> = (0..32 * 32 * d).map(|i| (1 + i / d) as f32).collect();
+    pos.upload(&table)?;
+    let mut out = vec![0f32; w * h * d];
+    x.upload(&out)?;
+    g.launch(
+        c"aux_position",
+        w * h * d / 256,
+        256,
+        &mut [x.into(), pos.into(), (w as u32).into(), (h as u32).into()],
+    )?;
+    x.read(&mut out)?;
+    for y in 0..h {
+        for col in 0..w {
+            let b = (col as f32 + 0.5) * 0.5 - 0.5;
+            let expected: f32 = (0..32)
+                .map(|j| (1.0 - (b - j as f32).abs()).max(0.) * (1.5 + (32 * j + 2 * y) as f32))
+                .sum();
+            assert_eq!(out[(y * w + col) * d], expected);
+        }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires native gfx1201"]
 fn device_vision_positions() -> Result<()> {

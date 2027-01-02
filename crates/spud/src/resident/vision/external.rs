@@ -207,9 +207,17 @@ impl Projector {
         budget: &mut Budget,
     ) -> Result<()> {
         use image_crate::ImageDecoder;
-        let decoder = image::decoder(url)?;
-        let (a, b) = decoder.dimensions();
-        let (w, h) = grid(a, b, max, self.muse)?;
+        let digest: [u8; 32] = Sha256::digest(url.as_bytes()).into();
+        let cached = budget.take(digest);
+        let mut decoder = None;
+        let (w, h) = if let Some(hit) = &cached {
+            (hit.w, hit.h)
+        } else {
+            let input = image::decoder(url)?;
+            let (a, b) = input.dimensions();
+            decoder = Some(input);
+            grid(a, b, max, self.muse)?
+        };
         let separators = if self.muse { 0 } else { h - 1 };
         let slots = w * h + separators + if self.muse { 2 } else { 1 };
         budget.reserve(
@@ -217,29 +225,34 @@ impl Projector {
             slots,
             w * h * 28 * 28 * 3 + (w * h + separators) * self.h * 4,
         )?;
-        let src = image::decode(decoder)?;
-        let rgb = imageops::resize(
-            &src,
-            (w * 28) as u32,
-            (h * 28) as u32,
-            if self.muse {
-                imageops::FilterType::Lanczos3
-            } else {
-                imageops::FilterType::CatmullRom
-            },
-        );
         if self.muse {
             ids.push(200080);
         }
-        images.push(Image {
-            start: ids.len(),
-            w,
-            h,
-            digest: Sha256::digest(rgb.as_raw()).into(),
-            rgb,
-            embedding: vec![],
-            backend: None,
-        });
+        if let Some(mut hit) = cached {
+            hit.start = ids.len();
+            images.push(hit);
+        } else {
+            let src = image::decode(decoder.context("missing image")?)?;
+            let rgb = imageops::resize(
+                &src,
+                (w * 28) as u32,
+                (h * 28) as u32,
+                if self.muse {
+                    imageops::FilterType::Lanczos3
+                } else {
+                    imageops::FilterType::CatmullRom
+                },
+            );
+            images.push(Image {
+                start: ids.len(),
+                w,
+                h,
+                digest,
+                rgb,
+                embedding: vec![],
+                backend: None,
+            });
+        }
         for y in 0..h {
             if y > 0 && !self.muse {
                 ids.push(12);
@@ -274,6 +287,9 @@ impl Projector {
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<()> {
         for image in images {
+            if image.cached_for(Device::Gpu) {
+                continue;
+            }
             ensure!(!cancelled(), "image encoding cancelled");
             let (width, height) = (2 * image.w, 2 * image.h);
             let (d, f, n) = (self.d, self.f, width * height);

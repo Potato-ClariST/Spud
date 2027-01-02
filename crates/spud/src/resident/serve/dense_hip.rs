@@ -6,6 +6,7 @@ use serde_json::json;
 pub(super) struct Worker {
     projector: Option<crate::resident::vision::Projector>,
     image_limit: usize,
+    previous: Vec<crate::resident::vision::Image>,
     #[cfg(feature = "dflash-eval")]
     draft: bool,
     lookup: bool,
@@ -128,6 +129,7 @@ impl Worker {
             draft: options.dflash2.is_some(),
             projector,
             image_limit: options.vision_max_tokens,
+            previous: vec![],
             lookup: l.ngram,
             auto_loans: l.auto_tile
                 && l.profile.active()
@@ -150,6 +152,10 @@ impl Worker {
         if job.reply.closed() {
             return Ok(());
         }
+        let mut previous = std::mem::take(&mut self.previous);
+        if self.workspace != job.reply.workspace() {
+            previous.clear();
+        }
         let ready = direct::Turn::prepare(
             &mut job,
             &self.id,
@@ -157,6 +163,7 @@ impl Worker {
             self.projector.as_ref(),
             self.image_limit,
             self.context(),
+            previous,
         );
         let direct::Turn {
             prompt: p,
@@ -199,6 +206,9 @@ impl Worker {
         }
         // No terminal frame until the prefix and GPU are back in sync.
         // A failed restore retires this worker instead of exposing stale KV.
+        if result.is_ok() && !job.reply.closed() {
+            self.previous = self.device.take_images();
+        }
         self.device.restore(self.prefix.len(), result.is_err())?;
         dense::complete(&job.reply, cached, result);
         Ok(())

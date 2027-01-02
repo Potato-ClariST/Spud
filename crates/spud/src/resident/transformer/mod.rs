@@ -141,6 +141,9 @@ pub(crate) struct Runtime {
 }
 
 impl Runtime {
+    pub(super) fn take_images(&mut self) -> Vec<super::vision::Image> {
+        std::mem::take(&mut self.gpu.images)
+    }
     pub(super) fn images(
         &mut self,
         projector: Option<&super::vision::Projector>,

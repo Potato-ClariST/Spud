@@ -7,6 +7,7 @@ mod speculate;
 pub(super) struct Worker {
     projector: Option<crate::resident::vision::Projector>,
     image_limit: usize,
+    previous: Vec<crate::resident::vision::Image>,
     lookup: bool,
     auto_loans: bool,
     draft: bool,
@@ -137,6 +138,7 @@ impl Worker {
         Ok(Self {
             projector,
             image_limit: options.vision_max_tokens,
+            previous: vec![],
             lookup: l.ngram,
             auto_loans: l.auto_tile && l.profile.active() && depth == 0 && !draft,
             draft,
@@ -163,6 +165,10 @@ impl Worker {
         if job.reply.closed() {
             return Ok(());
         }
+        let mut previous = std::mem::take(&mut self.previous);
+        if self.workspace != job.reply.workspace() {
+            previous.clear();
+        }
         let ready = direct::Turn::prepare(
             &mut job,
             &self.id,
@@ -170,6 +176,7 @@ impl Worker {
             self.projector.as_ref(),
             self.image_limit,
             self.context(),
+            previous,
         );
         let direct::Turn {
             prompt: p,
@@ -209,6 +216,9 @@ impl Worker {
             .and_then(|()| self.generate(&mut job, p, limit, stops, cached, reuse));
         if !reuse {
             self.prefix.clear();
+        }
+        if result.is_ok() && !job.reply.closed() {
+            self.previous = self.device.take_images();
         }
         self.device.restore(self.prefix.len())?;
         match result {

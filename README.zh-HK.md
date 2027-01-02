@@ -35,6 +35,12 @@ Spud 是專為 **AMD RDNA 4（`gfx1201`）** 打造的 Windows 本機大型語�
 
 ---
 
+## 檢查更新
+
+Spud 控制台和互動式 CLI 啟動時會自動查詢 GitHub Releases，預設為 **只限正式版**。在 **伺服器設定 → 啟動時檢查更新** 選擇 **正式版及 Beta**，即可同時接收預發佈版通知。選擇 **關閉** 會停用兩邊的更新檢查。按下更新提示可前往 GitHub 查看版本詳情，Spud 不會自動安裝更新。
+
+CLI 可用 `spud updates --channel beta`、`spud updates --channel stable` 或 `spud updates --channel off` 更改設定。執行 `spud updates` 可[立即檢查](docs/configuration.md#release-channels)。
+
 ## 支援模型
 
 Spud 對 **Qwen4** 進行了最深度優化（**支援**），其餘兩個模型系列目前列作 **預覽**。各模型系列的已測試量化版本、下載連結、參考記憶體規劃及設定細節已獨立分頁存放於 [`docs/models/`](docs/models.zh-HK.md)：

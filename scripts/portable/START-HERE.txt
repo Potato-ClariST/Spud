@@ -12,6 +12,13 @@ RX 9070 XT with driver 32.0.32029.2010 and HIP 71726434.
 Get drivers from https://www.amd.com/en/support/download/drivers.html
 Avoid downloading individual DLLs.
 
+Update checks
+-------------
+Spud Console and the interactive CLI check GitHub for stable releases at
+startup. In Server settings, choose Stable and Beta to include pre-releases,
+or Off to disable checks for both. To opt out before opening the console,
+run .\spud.exe updates --channel off. Spud never installs updates automatically.
+
 Start a chat
 ------------
 1. Open Spud-GUI.exe. After MSI installation, open Spud Console from Start.

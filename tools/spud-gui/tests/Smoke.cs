@@ -100,7 +100,6 @@ namespace SpudGui
 
         static async Task CheckTuning()
         {
-            File.Copy(typeof(Smoke).Assembly.Location,Path.Combine(root,"spud.exe"));
             Press("HomeNav");
             var tools=Ui<Expander>("ModelTools");
             Check(!tools.IsExpanded && !Ui<Button>("Tune").IsVisible && !Ui<Border>("MemoryResult").IsVisible &&
@@ -149,9 +148,66 @@ namespace SpudGui
             Console.WriteLine("Model actions, live tuning, navigation and cancellation passed.");
         }
 
+        static int UpdatesWorker()
+        {
+            string file = Path.Combine("Spud", "Desktop", "updates.json");
+            string mode = File.Exists(file) ? File.ReadAllText(file) : "\"stable\"";
+            if (File.Exists("offline")) return 1;
+            if (mode == "\"beta\"")
+                Console.WriteLine(@"{""channel"":""beta"",""update"":{""tag"":""v2.0.0-beta.3"",""prerelease"":true}}");
+            else if (mode == "\"stable\"")
+                Console.WriteLine(@"{""channel"":""stable"",""update"":{""tag"":""v1.2.0"",""prerelease"":false}}");
+            else return 2;
+            return 0;
+        }
+
+        static async Task WaitForCheck()
+        {
+            for (int i=0;i<250 && !Ui<Button>("CheckUpdates").IsEnabled;i++) await Task.Delay(20);
+            Check(Ui<Button>("CheckUpdates").IsEnabled,"update check timed out");
+        }
+
+        static async Task CheckUpdates()
+        {
+            await WaitForCheck();
+            var channel = Ui<ComboBox>("UpdateChannel");
+            Check(channel.SelectedIndex == 0 && Ui<Button>("OpenRelease").IsVisible &&
+                Label("ReleaseLabel").Contains("v1.2.0"), "stable release on launch");
+            Press("GeneralNav");
+            Ui<ScrollViewer>("GeneralPage").ScrollToBottom();
+            shell.window.UpdateLayout();
+            Check(channel.IsVisible && channel.IsEnabled && Ui<Button>("CheckUpdates").IsVisible &&
+                channel.Items.Cast<ComboBoxItem>().Select(item => (string)item.Content)
+                    .SequenceEqual(new[] { "Stable only", "Stable and Beta", "Off" }), "English update controls");
+            channel.SelectedIndex = 1;
+            await WaitForCheck();
+            Check(Label("ReleaseLabel").Contains("v2.0.0-beta.3"),"beta update");
+            Ui<ComboBox>("LanguageChoice").SelectedIndex = 0;
+            Check(Label("ReleaseLabel").Contains("預發佈版"),"localized release");
+            Check(channel.Items.Cast<ComboBoxItem>().Select(item => (string)item.Content)
+                .SequenceEqual(new[] { "只限正式版", "正式版及 Beta", "關閉" }) &&
+                Equals(Ui<Button>("CheckUpdates").Content, "立即檢查"), "Chinese update controls");
+            Ui<ComboBox>("LanguageChoice").SelectedIndex = 1;
+            File.WriteAllText(Path.Combine(root, "offline"), "");
+            Press("CheckUpdates");
+            await WaitForCheck();
+            Check(!Ui<Button>("OpenRelease").IsVisible && Label("UpdateStatus").Contains("Could not"),
+                "failed check clears old banner");
+            channel.SelectedIndex = 0;
+            channel.SelectedIndex = 2;
+            await Task.Delay(100);
+            Check(!Ui<Button>("CheckUpdates").IsEnabled && Label("UpdateStatus").Contains("off") &&
+                !Ui<Button>("OpenRelease").IsVisible, "cancel on opt-out");
+            Press("DashboardNav");
+            Console.WriteLine("Startup release, beta channel, localization, offline and opt-out passed.");
+        }
+
         static async Task Offline()
         {
+            Environment.SetEnvironmentVariable("SPUD_NO_UPDATE_CHECK", null);
+            File.Copy(typeof(Smoke).Assembly.Location,Path.Combine(root,"spud.exe"));
             Open(root);
+            await CheckUpdates();
             Check(Shell.CheckInspectionSchema(),"versioned GGUF capabilities");
             Check(RenderOptions.ProcessRenderMode==System.Windows.Interop.RenderMode.SoftwareOnly,"renderer");
             Check(shell.window.FindName("ChatPage")==null && Label("Heading")=="Dashboard","dashboard");
@@ -246,6 +302,7 @@ namespace SpudGui
             await Task.Delay(1200);
             shell.window.Close();
             Open(root);
+            Check(Ui<ComboBox>("UpdateChannel").SelectedIndex == 2, "persist update opt-out");
             Check(Ui<CheckBox>("StartupTune").IsChecked==false,"persist startup tuning");
             Check(Ui<TextBox>("QueueSize").Text=="4" && Ui<PasswordBox>("Secret").Password=="local-test-value","protected settings");
             Check(!File.ReadAllText(Path.Combine(root,"Spud","Desktop","console.dat")).Contains("local-test-value"),"plaintext");
@@ -416,6 +473,7 @@ namespace SpudGui
         public static int Main(string[] args)
         {
             if (args.Length>0 && args[0]=="optimize") return TuneWorker(args);
+            if (args.Length>0 && args[0]=="updates") return UpdatesWorker();
             RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
             app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
             root=args.Length==0?Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Guid.NewGuid().ToString("N")):args[0];
@@ -423,7 +481,10 @@ namespace SpudGui
             app.Startup+=async delegate {
                 try {
                     if (args.Length==0) await Offline();
-                    else await Live(args);
+                    else {
+                        Environment.SetEnvironmentVariable("SPUD_NO_UPDATE_CHECK", "1");
+                        await Live(args);
+                    }
                     app.Shutdown(0);
                     return;
                 } catch(Exception e) {

@@ -35,6 +35,12 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 
 ---
 
+## Checking for updates
+
+Spud Console and the interactive CLI check GitHub Releases at startup. The default is **Stable only**. In **Server settings → Check for updates at startup**, choose **Stable and Beta** to include pre-releases, or **Off** to disable checks for both. Select the update notice to open the release on GitHub. Spud never installs updates automatically.
+
+In the CLI, use `spud updates --channel beta`, `spud updates --channel stable` or `spud updates --channel off`. Run `spud updates` to [check now](docs/configuration.md#release-channels).
+
 ## Supported Models
 
 Spud is **most deeply optimized for Qwen4** (**Supported**); the other listed model families are currently in **Preview**. Per-model quantizations, download links, memory plans, and setup notes live in separate guides under [`docs/models/`](docs/models.md):

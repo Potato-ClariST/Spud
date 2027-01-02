@@ -194,6 +194,11 @@ namespace SpudGui
             TextResource("Cancel", "取消工作", "Cancel");
             TextResource("Language", "語言", "Language");
             TextResource("Appearance", "外觀", "Appearance");
+            TextResource("Updates", "啟動時檢查更新", "Check for updates at startup");
+            TextResource("UpdateHint", "控制台和 CLI 共用設定。只查詢 GitHub，不會自動安裝。", "Shared with the CLI. Checks GitHub without installing updates.");
+            TextResource("Stable", "只限正式版", "Stable only");
+            TextResource("Beta", "正式版及 Beta", "Stable and Beta");
+            TextResource("CheckUpdates", "立即檢查", "Check now");
             TextResource("Usesystemsetting", "跟隨系統", "Use system setting");
             TextResource("Light", "淺色", "Light");
             TextResource("Dark", "深色", "Dark");

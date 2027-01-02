@@ -86,6 +86,7 @@ namespace SpudGui
                 window = (Window)XamlReader.Load(stream);
             window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
             InitAppearance();
+            InitUpdates();
             InitApi();
             Button("QuickModel").Click += delegate {
                 Go("Home");

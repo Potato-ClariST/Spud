@@ -11,3 +11,11 @@ Start a model in Spud Console. In your app, choose an OpenAI-compatible provider
 The server supports `POST /v1/chat/completions` with JSON or streaming responses. Check readiness at `GET /health` on the same host and port. Support for other OpenAI endpoints varies. A separately launched `spud serve` uses port 8081 by default.
 
 For a connection error, try **Open browser Chat** first, then check the address and key in your app. Keep the default local access for apps on the same PC. See [network access](../SECURITY.md) before enabling sharing.
+
+## Image requests
+
+Check the model's `vision` flag in `GET /v1/models`. Send PNG or JPEG data URLs in user messages. Browser Chat and the API accept as many images as the request, memory and context budgets permit. Each submitted conversation includes its image history. Allow room for text, image markers and the requested output. The existing per-image vision token setting is unchanged.
+
+With a vision model registered, the JSON body limit defaults to 64 MiB, including Base64 expansion. Set `spud serve --vision-request-mib` to a value from 1 to 256. The models list reports the effective `max_request_bytes`. Oversized requests return HTTP 413. A shared 256 MiB admission budget covers incoming and queued payloads. A busy server may return HTTP 429 until earlier requests finish.
+
+Each image must fit within 8,192 pixels per side and 16,777,216 source pixels. Resized RGB pixels and estimated projected embeddings share a 512 MiB budget per turn. Reduce the image sizes or shorten the history if the request does not fit. Spud does not silently discard older images.

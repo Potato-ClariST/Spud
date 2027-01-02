@@ -109,6 +109,7 @@ fn serve(options: Options, supplied: &clap::ArgMatches) -> Result<()> {
         trusted,
         queue,
         listener.local_addr()?.port(),
+        options.vision_request_mib,
     );
     eprintln!("Serving {} on http://{}", model, listener.local_addr()?);
     for extra in &listeners {

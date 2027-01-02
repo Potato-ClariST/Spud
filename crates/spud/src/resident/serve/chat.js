@@ -52,7 +52,7 @@ const chats = new Map();
 const headers = {};
 let settings = {...defaults}, db, current, model, active;
 const files = find('#files'), attach = find('#attach'), previews = find('#attachments');
-let pendingImages = [], reading = false;
+let pendingImages = [], reading = false, requestBytes = 8 * 1024 * 1024;
 
 function thumbnail(parent, url) {
   const image = add(parent, 'img');
@@ -84,11 +84,12 @@ async function loadFiles(items) {
   try {
     notice.textContent = '';
     const history = (current?.turns || []).flatMap(t => t.images || []);
-    if (history.length + original.length + items.length > 4) throw Error('Up to four images per chat. Start a new chat to attach more.');
+    let bytes = [...history,...original].reduce((n,url) => n + url.length, 0);
     const images = [...original];
     for (const file of items) {
       if (!['image/png','image/jpeg'].includes(file.type)) throw Error('Choose a PNG or JPEG image.');
-      if (file.size > 5 * 1024 * 1024) throw Error('Choose an image under 5 MiB.');
+      bytes += 4 * Math.ceil(file.size / 3) + ('data:' + file.type + ';base64,').length;
+      if (bytes > requestBytes) throw Error('Images exceed the request limit of ' + (requestBytes / 1048576) + ' MiB.');
       images.push(await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(Error('Could not read the image.'));
@@ -96,8 +97,6 @@ async function loadFiles(items) {
         reader.readAsDataURL(file);
       }));
     }
-    if ([...history,...images].reduce((n,url) => n + url.length,0) > 7 * 1024 * 1024)
-      throw Error('Images are too large for this chat. Choose smaller files.');
     if (pendingImages === original) showAttachments(images);
   } catch (e) {
     notice.textContent = e.message;
@@ -569,9 +568,12 @@ async function generate(prompt, retry, images) {
   const thoughts = ui.thoughts.appendChild(document.createTextNode(''));
   main.scrollTop = main.scrollHeight;
   try {
+    const body = payload(prompt, turns, images);
+    if (new Blob([body]).size > requestBytes)
+      throw Error('Chat exceeds the request limit of ' + (requestBytes / 1048576) + ' MiB. Shorten the chat or use smaller images.');
     const response = await fetch('/v1/chat/completions', {
       method:'POST', signal:active.signal, headers:{...headers, 'Content-Type':'application/json'},
-      body:payload(prompt, turns, images)
+      body
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => null);
@@ -655,7 +657,9 @@ async function connect(event) {
       return;
     }
     if (!response.ok) throw Error();
-    const info = (await response.json()).data[0];
+    const catalog = await response.json();
+    const info = catalog.data[0];
+    requestBytes = catalog.max_request_bytes || 8 * 1024 * 1024;
     model = info.id;
     attach.hidden = !info.vision;
     capacity = info.context_length;

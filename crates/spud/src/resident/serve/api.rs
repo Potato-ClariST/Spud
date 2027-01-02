@@ -38,6 +38,9 @@ use tokio::sync::mpsc;
 
 #[derive(Deserialize)]
 pub(super) struct Completion {
+    // Keep the reservation until the queued request is dropped, even on disconnect.
+    #[serde(skip)]
+    _body_slot: Option<tokio::sync::OwnedSemaphorePermit>,
     pub(super) model: String,
     #[serde(flatten)]
     pub chat: chat::Request,
@@ -98,6 +101,8 @@ pub(super) struct Job {
 struct Api {
     registry: ModelRegistry,
     sender: mpsc::Sender<Job>,
+    bodies: Option<Arc<tokio::sync::Semaphore>>,
+    body_limit: usize,
     queue: Arc<Queue>,
     desktop_key: Option<Arc<str>>,
     monitor: Option<mpsc::Sender<console::Event>>,
@@ -112,6 +117,10 @@ impl Api {
         (queue_size, output_limit): (u8, Option<usize>),
     ) -> Self {
         Self {
+            body_limit: 0,
+            bodies: registry
+                .has_vision()
+                .then(|| Arc::new(tokio::sync::Semaphore::new(256 << 20))),
             registry,
             sender,
             queue: Arc::new(Queue::new(output_limit)),
@@ -195,11 +204,17 @@ pub(super) fn router(
     trusted: Trusted,
     queue: (u8, Option<usize>),
     port: u16,
+    vision_request_mib: u16,
 ) -> Router {
     let (key, desktop_key) = keys;
     let context_length = registry.max_context();
-    let vision = registry.has_vision();
+    let body_limit = if registry.has_vision() {
+        usize::from(vision_request_mib) << 20
+    } else {
+        request_bytes(context_length)
+    };
     let mut api = Api::new(registry, sender, queue);
+    api.body_limit = body_limit;
     api.monitor = console::start(&api, port);
     // Console serves a preloaded model. CLI registries can legitimately spend
     // minutes verifying a model switch before the first response.
@@ -210,7 +225,7 @@ pub(super) fn router(
         .route("/v1/models", get(move |State(api):State<Api>| async move {
             if api.sender.is_closed(){return unavailable();}
             let data=api.registry.list(api.desktop_key.is_some() && api.queue_size>0);
-            Json(json!({"object":"list","data":data})).into_response()
+            Json(json!({"object":"list","data":data,"max_request_bytes":body_limit})).into_response()
         }))
         .route("/v1/models/{id}",get(|State(api):State<Api>, axum::extract::Path(id):axum::extract::Path<String>| async move {
             if api.sender.is_closed(){return unavailable();}
@@ -219,7 +234,7 @@ pub(super) fn router(
                 None=>error(StatusCode::NOT_FOUND,"unknown model"),
             }
         }))
-        .route("/v1/chat/completions",post(read_completion).layer(DefaultBodyLimit::max(if vision {64 << 20} else {request_bytes(context_length)})))
+        .route("/v1/chat/completions",post(read_completion).layer(DefaultBodyLimit::max(body_limit)))
         .layer(middleware::from_fn_with_state((key, trusted), authorize))
         // Only the static shell is public. API routes enforce the access policy.
         .route("/", get(|| async {
@@ -273,11 +288,39 @@ async fn read_completion(State(api): State<Api>, req: Request) -> Response {
     if api.queue.full(owner, api.queue_size) {
         return error(StatusCode::TOO_MANY_REQUESTS, "inference queue full");
     }
-    let Ok(body) =
-        tokio::time::timeout(Duration::from_secs(30), Json::from_request(req, &())).await
+    // Bound concurrent and queued JSON payloads. Without an exact length
+    // reserve the entire per-request allowance before buffering any bytes.
+    let slot = if let Some(pool) = &api.bodies {
+        use axum::body::HttpBody;
+        let limit = api.body_limit;
+        let size = req.body().size_hint().exact().unwrap_or(limit as u64);
+        if size > limit as u64 {
+            return error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "request exceeds vision body limit",
+            );
+        }
+        let Ok(slot) = pool.clone().try_acquire_many_owned(size as u32) else {
+            return error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "vision request byte budget busy",
+            );
+        };
+        Some(slot)
+    } else {
+        None
+    };
+    let Ok(mut body) = tokio::time::timeout(
+        Duration::from_secs(30),
+        Json::<Completion>::from_request(req, &()),
+    )
+    .await
     else {
         return error(StatusCode::REQUEST_TIMEOUT, "request body timeout");
     };
+    if let Ok(Json(request)) = &mut body {
+        request._body_slot = slot;
+    }
     completions(State(api), owner, body).await
 }
 

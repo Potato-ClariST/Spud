@@ -567,6 +567,7 @@ fn loopback_queue_removes_disconnected_client_and_waits_for_drain() {
         Trusted::default(),
         (2, Some(2)),
         0,
+        64,
     );
     let (stop, done) = tokio::sync::oneshot::channel::<()>();
     let server = thread::spawn(move || {
@@ -934,4 +935,28 @@ fn dense_pressure_is_503_and_cancel_does_not_flush() {
     assert!(!dense::flush(&mut reply, &mut parser).unwrap());
     assert!(rx.try_recv().is_err());
     assert!(!parser.finish().is_empty());
+}
+
+#[test]
+fn vision_request_bytes_are_reserved_before_parsing_and_released() {
+    runtime().block_on(async {
+        let (tx, _rx) = mpsc::channel(1);
+        let mut api = Api::new(ModelRegistry::fixture(&["spud"], 4096), tx, (2, None));
+        let pool = Arc::new(tokio::sync::Semaphore::new(16));
+        api.bodies = Some(pool.clone());
+        api.body_limit = 16;
+        let post = |len| {
+            Request::builder()
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(axum::body::Body::from(vec![b' '; len]))
+                .unwrap()
+        };
+        let read = |len| read_completion(State(api.clone()), post(len));
+        assert_eq!(read(17).await.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let held = pool.clone().try_acquire_many_owned(1).unwrap();
+        assert_eq!(read(16).await.status(), StatusCode::TOO_MANY_REQUESTS);
+        drop(held);
+        assert_eq!(read(16).await.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(pool.available_permits(), 16);
+    });
 }

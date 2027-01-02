@@ -26,10 +26,12 @@ impl Turn {
     ) -> Result<Self> {
         let stops = job.request.validate(id)?;
         let mut images = vec![];
+        let mut budget = job.request.image_budget(ctx);
         let prompt = encoder.encode_with(&mut job.request.chat, |url, ids| {
+            ensure!(!job.reply.closed(), "cancelled during image preparation");
             let adapter =
                 projector.ok_or_else(|| anyhow::anyhow!("image input requires --mmproj"))?;
-            adapter.append(&mut images, url, ids, image_limit)
+            adapter.append(&mut images, url, ids, image_limit, &mut budget)
         })?;
         ensure!(!prompt.ids.is_empty(), "empty prompt");
         let limit = job.request.limit(ctx, prompt.ids.len())?;

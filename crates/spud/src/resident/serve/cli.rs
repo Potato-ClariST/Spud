@@ -16,6 +16,9 @@ pub struct Options {
     /// Maximum merged tokens per image within the reserved 256-token workspace.
     #[arg(long,default_value="256",value_parser=clap::value_parser!(u32).range(8..=256))]
     pub(super) vision_max_tokens: u32,
+    /// JSON body limit in MiB when a vision model is registered.
+    #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u16).range(1..=256))]
+    pub(super) vision_request_mib: u16,
     #[command(flatten)]
     pub(super) profile: plan::profile::Options,
     /// Keep the guarded planner path on a missing profile (legacy spelling).

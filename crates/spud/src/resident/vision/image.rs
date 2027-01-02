@@ -47,12 +47,41 @@ pub(super) fn bounded_grid(w: u32, h: u32, max_tokens: usize) -> Result<(usize, 
     Ok((a, b))
 }
 
+/// Bound the retained resized pixels and projected rows across this turn.
+/// The decoder's per-file allocation limits and worker headroom still apply.
+pub(in crate::resident) struct Budget {
+    remaining: usize,
+    prompt: usize,
+}
+
+impl Budget {
+    pub fn new(prompt: usize) -> Self {
+        Self {
+            remaining: crate::plan::VISION_HOST as usize,
+            prompt,
+        }
+    }
+
+    pub(super) fn reserve(&mut self, used: usize, slots: usize, bytes: usize) -> Result<()> {
+        ensure!(
+            used <= self.prompt && slots <= self.prompt - used,
+            "images and text exceed the available prompt budget ({} tokens)",
+            self.prompt
+        );
+        self.remaining = self
+            .remaining
+            .checked_sub(bytes)
+            .context("images exceed the 512 MiB budget for resized pixels and embeddings")?;
+        Ok(())
+    }
+}
+
 pub(in crate::resident) fn append(
     images: &mut Vec<Image>,
     url: &str,
     ids: &mut Vec<u32>,
 ) -> Result<()> {
-    append_bounded(images, url, ids, MAX_TOKENS)
+    append_bounded(images, url, ids, MAX_TOKENS, &mut Budget::new(usize::MAX))
 }
 
 pub(in crate::resident) fn append_bounded(
@@ -60,13 +89,13 @@ pub(in crate::resident) fn append_bounded(
     url: &str,
     ids: &mut Vec<u32>,
     max_tokens: usize,
+    budget: &mut Budget,
 ) -> Result<()> {
-    ensure!(
-        images.len() < MAX_IMAGES,
-        "too many images per conversation"
-    );
-    let src = decode(url)?;
-    let (w, h) = bounded_grid(src.width(), src.height(), max_tokens)?;
+    use image_crate::ImageDecoder;
+    let decoder = decoder(url)?;
+    let (w, h) = bounded_grid(decoder.dimensions().0, decoder.dimensions().1, max_tokens)?;
+    budget.reserve(ids.len(), w * h + 2, w * h * (32 * 32 * 3 + 2048 * 4))?;
+    let src = decode(decoder)?;
     let rgb = imageops::resize(
         &src,
         (w * 32) as u32,
@@ -149,13 +178,19 @@ pub(in crate::resident) fn prompt(
     let mut images = vec![];
     let encoder = crate::chat::Encoder::for_model(pack.spec(), &pack.inventory().tokenizer)?;
     let prompt = encoder.encode_with(&mut request, |url, ids| match external {
-        Some(p) => p.append(&mut images, url, ids, MAX_TOKENS),
+        Some(p) => p.append(
+            &mut images,
+            url,
+            ids,
+            MAX_TOKENS,
+            &mut Budget::new(usize::MAX),
+        ),
         None => append(&mut images, url, ids),
     })?;
     Ok((prompt.ids, images))
 }
 
-pub(super) fn decode(url: &str) -> Result<RgbImage> {
+pub(super) fn decoder(url: &str) -> Result<impl image_crate::ImageDecoder + use<>> {
     let (mime, b64) = url
         .split_once(',')
         .context("use a base64 PNG or JPEG data URL")?;
@@ -169,7 +204,7 @@ pub(super) fn decode(url: &str) -> Result<RgbImage> {
         image_crate::guess_format(&bytes).ok() == Some(format),
         "invalid image type"
     );
-    let mut reader = ImageReader::with_format(Cursor::new(&bytes), format);
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
     let mut limits = image_crate::Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
@@ -184,6 +219,10 @@ pub(super) fn decode(url: &str) -> Result<RgbImage> {
         width > 0 && height > 0 && u64::from(width) * u64::from(height) <= 16 * 1024 * 1024,
         "oversized image"
     );
+    Ok(decoder)
+}
+
+pub(super) fn decode(decoder: impl image_crate::ImageDecoder) -> Result<RgbImage> {
     let src = image_crate::DynamicImage::from_decoder(decoder)
         .context("invalid image data")?
         .into_rgb8();

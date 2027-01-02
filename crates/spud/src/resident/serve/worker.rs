@@ -80,6 +80,7 @@ impl Worker {
         let mut budget = request.image_budget(self.rt.cache.ctx);
         let stops = request.validate(&self.model)?;
         let mut images = vec![];
+        let mut prefix_matches = true;
         let mut prompt = self.encoder.encode_with(&mut request.chat, |url, ids| {
             ensure!(!cancelled(), "cancelled during image preparation");
             ensure!(
@@ -90,6 +91,12 @@ impl Worker {
                 hip::readings()?.host_free.saturating_sub(self.headroom) >= plan::VISION_HOST,
                 crate::resident::run::MemoryPressure::Host
             );
+            if prefix_matches && let Some(prior)=self.rt.gpu.images.get(images.len())
+                && let Some(hit)=crate::resident::vision::reuse_prefix(prior,self.vision_device,url,ids,&mut budget)? {
+                images.push(hit);
+                return Ok(());
+            }
+            prefix_matches=false;
             crate::resident::vision::append_bounded(&mut images, url, ids, self.vision_max_tokens, &mut budget)
         })?;
         if images.is_empty()

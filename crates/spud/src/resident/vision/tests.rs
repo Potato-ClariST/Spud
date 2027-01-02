@@ -1,6 +1,49 @@
 use super::*;
 
 #[test]
+fn previous_turn_moves_features_once_and_respects_budget() -> Result<()> {
+    let frame = |id| Image {
+        start: 1,
+        w: 1,
+        h: 1,
+        digest: [id; 32],
+        rgb: RgbImage::new(0, 0),
+        embedding: vec![1.; 4],
+        backend: Some(Device::Gpu),
+    };
+    let mut budget = Budget::new(64);
+    budget.reuse(vec![frame(1), frame(2), frame(1)]);
+    assert!(budget.take([1; 32]).is_some());
+    assert!(budget.take([1; 32]).is_some());
+    assert!(budget.take([1; 32]).is_none());
+    budget.reserve(0, 1, crate::plan::VISION_HOST as usize - 8)?;
+    assert!(budget.take([2; 32]).is_none());
+    Ok(())
+}
+
+#[test]
+fn qwen_prefix_requires_identity_position_and_backend() -> Result<()> {
+    let prior = Image {
+        start: 1,
+        w: 1,
+        h: 1,
+        digest: Sha256::digest(b"source").into(),
+        rgb: RgbImage::new(0, 0),
+        embedding: vec![1.; 2048],
+        backend: Some(Device::Gpu),
+    };
+    let mut budget = Budget::new(3);
+    let mut ids = vec![];
+    assert!(reuse_prefix(&prior, Device::Cpu, "source", &mut ids, &mut budget)?.is_none());
+    assert!(reuse_prefix(&prior, Device::Auto, "changed", &mut ids, &mut budget)?.is_none());
+    let hit = reuse_prefix(&prior, Device::Auto, "source", &mut ids, &mut budget)?.unwrap();
+    assert!(hit.matches(&prior));
+    assert!(reuse_prefix(&prior, Device::Gpu, "source", &mut ids, &mut budget)?.is_none());
+    assert_eq!(ids, [248053, 248056, 248054]);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires native gfx1201"]
 fn long_vision_attention_global() -> Result<()> {
     let mut gpu = Gpu::open()?;

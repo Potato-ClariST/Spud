@@ -37,6 +37,10 @@ pub(in crate::resident) fn merge_images(
 }
 
 impl Image {
+    pub(in crate::resident) fn projected(&self) -> bool {
+        self.cached_for(Device::Gpu)
+    }
+
     pub(super) fn cached_for(&self, mode: Device) -> bool {
         !self.embedding.is_empty()
             && self.backend.is_some_and(|actual| {

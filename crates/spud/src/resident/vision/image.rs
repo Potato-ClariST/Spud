@@ -66,6 +66,8 @@ pub(super) fn bounded_grid(w: u32, h: u32, max_tokens: usize) -> Result<(usize, 
 pub(in crate::resident) struct Budget {
     remaining: usize,
     prompt: usize,
+    prior_bytes: usize,
+    previous: std::collections::HashMap<[u8; 32], Vec<Image>>,
 }
 
 impl Budget {
@@ -73,15 +75,36 @@ impl Budget {
         Self {
             remaining: crate::plan::VISION_HOST as usize,
             prompt,
+            previous: Default::default(),
+            prior_bytes: 0,
         }
     }
 
+    // A direct worker owns a single immutable model/projector, GPU backend
+    // and resolution policy. Move last turn's features, never copy them.
+    pub(in crate::resident) fn reuse(&mut self, previous: Vec<Image>) {
+        for image in previous {
+            if image.cached_for(Device::Gpu) {
+                self.prior_bytes += image.embedding.len() * 4;
+                self.previous.entry(image.digest).or_default().push(image);
+            }
+        }
+    }
+    pub(super) fn take(&mut self, digest: [u8; 32]) -> Option<Image> {
+        let image = self.previous.get_mut(&digest)?.pop()?;
+        self.prior_bytes -= image.embedding.len() * 4;
+        Some(image)
+    }
     pub(super) fn reserve(&mut self, used: usize, slots: usize, bytes: usize) -> Result<()> {
         ensure!(
             used <= self.prompt && slots <= self.prompt - used,
             "images and text exceed the available prompt budget ({} tokens)",
             self.prompt
         );
+        if bytes.saturating_add(self.prior_bytes) > self.remaining {
+            self.previous.clear();
+            self.prior_bytes = 0;
+        }
         self.remaining = self
             .remaining
             .checked_sub(bytes)
@@ -121,7 +144,7 @@ pub(in crate::resident) fn append_bounded(
         start: ids.len(),
         w,
         h,
-        digest: Sha256::digest(rgb.as_raw()).into(),
+        digest: Sha256::digest(url.as_bytes()).into(),
         rgb,
         embedding: vec![],
         backend: None,
@@ -129,6 +152,36 @@ pub(in crate::resident) fn append_bounded(
     ids.extend(std::iter::repeat_n(248056, w * h));
     ids.push(248054);
     Ok(())
+}
+
+// A hit contributes only its placeholders here. merge_images retains the
+// original GPU/CPU embedding after checking this exact ordered prefix.
+pub(in crate::resident) fn reuse_prefix(
+    prior: &Image,
+    mode: Device,
+    url: &str,
+    ids: &mut Vec<u32>,
+    budget: &mut Budget,
+) -> Result<Option<Image>> {
+    let digest: [u8; 32] = Sha256::digest(url.as_bytes()).into();
+    if prior.start != ids.len() + 1 || prior.digest != digest || !prior.cached_for(mode) {
+        return Ok(None);
+    }
+    let (w, h) = (prior.w, prior.h);
+    budget.reserve(ids.len(), w * h + 2, w * h * (32 * 32 * 3 + 2048 * 4))?;
+    ids.push(248053);
+    let image = Image {
+        start: ids.len(),
+        w,
+        h,
+        digest,
+        rgb: RgbImage::new(0, 0),
+        embedding: vec![],
+        backend: None,
+    };
+    ids.extend(std::iter::repeat_n(248056, w * h));
+    ids.push(248054);
+    Ok(Some(image))
 }
 
 impl Image {

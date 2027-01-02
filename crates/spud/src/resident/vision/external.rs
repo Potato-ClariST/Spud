@@ -24,6 +24,51 @@ pub(in crate::resident) struct Projector {
     std: [f32; 3],
     stage: usize,
 }
+pub(super) fn grid(a: u32, b: u32, limit: usize, muse: bool) -> Result<(usize, usize)> {
+    ensure!(
+        a.min(b) > 0 && a.max(b) <= 64 * a.min(b),
+        "extreme image aspect ratio"
+    );
+    ensure!(
+        matches!(limit, FULL_HD | NATIVE) || (8..=QWEN_NATIVE).contains(&limit),
+        "unsupported vision token limit"
+    );
+    let (a, b) = image::fit(a, b, limit);
+    let (x, y) = (a as f64, b as f64);
+    let cap = limit.min(if muse { 4096 } else { 3025 });
+    let scale = (cap as f64 / (x * y)).sqrt().min(1. / 28.);
+    if muse {
+        let (u, v) = (x * scale, y * scale);
+        let mut best = None;
+        let mut error = f64::INFINITY;
+        for h in [v.floor(), v.ceil()] {
+            for w in [u.floor(), u.ceil()] {
+                let delta = (h / w - y / x).abs();
+                if w >= 1. && h >= 1. && w * h <= cap as f64 && delta < error {
+                    best = Some((w as usize, h as usize));
+                    error = delta;
+                }
+            }
+        }
+        if let Some(grid) = best {
+            return Ok(grid);
+        }
+    }
+    // Pixtral bounds the longest side before padding each dimension to 28.
+    let factor = (x.max(y) / 1540.).max(1.);
+    let side = |a: f64| {
+        ((a / factor).round_ties_even() as usize)
+            .div_ceil(28)
+            .max(1)
+    };
+    let (w, h) = (side(x), side(y));
+    if !muse && w * h <= cap {
+        return Ok((w, h));
+    }
+    let w = ((x * scale) as usize).clamp(1, cap);
+    Ok((w, ((y * scale) as usize).clamp(1, cap / w)))
+}
+
 impl Projector {
     pub fn storage_bytes(&self) -> (u64, Option<u64>) {
         (
@@ -162,20 +207,9 @@ impl Projector {
         budget: &mut Budget,
     ) -> Result<()> {
         use image_crate::ImageDecoder;
-        ensure!(
-            (8..=MAX_TOKENS).contains(&max),
-            "unsupported vision token limit"
-        );
         let decoder = image::decoder(url)?;
         let (a, b) = decoder.dimensions();
-        ensure!(a.max(b) <= 64 * a.min(b), "extreme image aspect ratio");
-        let (mut w, mut h) = ((a as usize).div_ceil(28), (b as usize).div_ceil(28));
-        if w * h > max {
-            let scale = (max as f64 / (w * h) as f64).sqrt();
-            w = ((w as f64 * scale) as usize).max(1).min(max);
-            h = ((h as f64 * scale) as usize).max(1).min(max / w);
-        }
-        ensure!(w * h <= MAX_TOKENS);
+        let (w, h) = grid(a, b, max, self.muse)?;
         let separators = if self.muse { 0 } else { h - 1 };
         let slots = w * h + separators + if self.muse { 2 } else { 1 };
         budget.reserve(
@@ -188,7 +222,11 @@ impl Projector {
             &src,
             (w * 28) as u32,
             (h * 28) as u32,
-            imageops::FilterType::CatmullRom,
+            if self.muse {
+                imageops::FilterType::Lanczos3
+            } else {
+                imageops::FilterType::CatmullRom
+            },
         );
         if self.muse {
             ids.push(200080);
@@ -212,9 +250,24 @@ impl Projector {
         Ok(())
     }
 
+    fn buffers(&self, n: usize) -> [usize; 7] {
+        let (d, f) = (self.d, self.f);
+        let pack = ((n + 64) * f * 36 / 32)
+            .max(n * f * 2)
+            .max((n / 4 + 64) * 4 * d * 2);
+        [
+            n * f * 4,
+            if self.muse { 0 } else { n * f * 4 },
+            pack,
+            n * d * 4,
+            n * d * 4,
+            self.stage,
+            d * 4,
+        ]
+    }
     pub fn encode(
         &self,
-        g: &Gpu,
+        g: &mut Gpu,
         images: &mut [Image],
         space: &[Span],
         headroom: u64,
@@ -225,175 +278,200 @@ impl Projector {
             let (width, height) = (2 * image.w, 2 * image.h);
             let (d, f, n) = (self.d, self.f, width * height);
             let mut pool = super::super::residency::Pool::from_spans(space);
-            let mut alloc = |bytes: usize| {
-                pool.take(bytes)
-                    .context("insufficient vision scratch, increase --prefill-chunk")
-            };
-            let stage = alloc(self.stage)?;
-            let pack = alloc(
-                ((n + 64) * f * 36 / 32)
-                    .max(n * f * 2)
-                    .max((n / 4 + 64) * 4 * d * 2),
-            )?;
-            let up = alloc(n * f * 4)?;
-            let gate = alloc(n * f * 4)?;
-            let x = alloc(n * d * 4)?;
-            let tmp = alloc(n * d * 4)?;
-            let q = alloc(n * d * 4)?;
-            let k = alloc(n * d * 4)?;
-            let v = alloc(n * d * 4)?;
-            let gain = alloc(d * 4)?;
-            let mut pixels = Vec::with_capacity(n * 588);
-            for t in 0..n {
-                for c in 0..3 {
-                    for y in 0..14 {
-                        for u in 0..14 {
-                            let rgb = image.rgb.get_pixel(
-                                (14 * (t % width) + u) as u32,
-                                (14 * (t / width) + y) as u32,
-                            );
-                            pixels.push((rgb[c] as f32 / 255. - self.mean[c]) / self.std[c]);
+            let sizes = self.buffers(n);
+            let mut spans = sizes.map(|bytes| pool.take(bytes));
+            let extra: usize = spans
+                .iter()
+                .zip(sizes)
+                .filter(|(s, _)| s.is_none())
+                .map(|(_, n)| n.next_multiple_of(256))
+                .sum();
+            if extra > 0 {
+                let live = super::super::sequence::guard(headroom)?;
+                let available = live.dxgi_budget.saturating_sub(live.dxgi_used);
+                ensure!(
+                    available >= extra as u64 + (128 << 20) && g.try_dynamic_pool(extra)?,
+                    "vision requires {extra} more GPU scratch bytes plus reserve, {available} available. Lower --vision-max-tokens or increase --prefill-chunk"
+                );
+            }
+            let result = (|| -> Result<()> {
+                if extra > 0 {
+                    let mut spill = super::super::residency::Pool::from_spans(&[g
+                        .dynamic_pool()
+                        .context("vision scratch missing")?]);
+                    for (slot, bytes) in spans.iter_mut().zip(sizes) {
+                        if slot.is_none() {
+                            *slot = spill.take(bytes);
+                        }
+                    }
+                    super::super::sequence::guard(headroom)?;
+                }
+                let [up, gate, pack, x, tmp, stage, gain] =
+                    spans.map(|s| s.expect("planned vision span"));
+                // The FFN is idle during attention. Its up buffer fits three
+                // dense Q/K/V planes. Muse only needs gate after the shuffle.
+                let q = up.floats(0, n * d);
+                let k = up.floats(n * d, n * d);
+                let v = up.floats(2 * n * d, n * d);
+                let gate = if self.muse { x } else { gate };
+                let mut pixels = Vec::with_capacity(n * 588);
+                for t in 0..n {
+                    for c in 0..3 {
+                        for y in 0..14 {
+                            for u in 0..14 {
+                                let rgb = image.rgb.get_pixel(
+                                    (14 * (t % width) + u) as u32,
+                                    (14 * (t / width) + y) as u32,
+                                );
+                                pixels.push((rgb[c] as f32 / 255. - self.mean[c]) / self.std[c]);
+                            }
                         }
                     }
                 }
-            }
-            tmp.upload(&pixels)?;
-            let mut buf = vec![0u8; 4 << 20];
-            let mut pass = Pass {
-                g,
-                p: self,
-                buf: &mut buf,
-                stage,
-                gain,
-                pack,
-            };
-            // New Muse projectors split the temporal convolution. A still
-            // occupies both time slots. Older files already store W0 + W1.
-            pass.patch("v.patch_embd.weight", tmp, x, n)?;
-            if self.muse && self.weights.entries.contains_key("v.patch_embd.weight.1") {
-                pass.patch("v.patch_embd.weight.1", tmp, q, n)?;
-                act::apply(g, x, n * d, Op::Add(q))?;
-            }
-            if self.muse {
-                let pos = pass.load("v.position_embd.weight")?;
+                tmp.upload(&pixels)?;
+                let mut buf = vec![0u8; 4 << 20];
+                let mut pass = Pass {
+                    g,
+                    p: self,
+                    buf: &mut buf,
+                    stage,
+                    gain,
+                    pack,
+                };
+                // New Muse projectors split the temporal convolution. A still
+                // occupies both time slots. Older files already store W0 + W1.
+                pass.patch("v.patch_embd.weight", tmp, x, n)?;
+                if self.muse && self.weights.entries.contains_key("v.patch_embd.weight.1") {
+                    pass.patch("v.patch_embd.weight.1", tmp, q, n)?;
+                    act::apply(g, x, n * d, Op::Add(q))?;
+                }
+                if self.muse {
+                    let pos = pass.load("v.position_embd.weight")?;
+                    g.launch(
+                        c"aux_position",
+                        n * d / 256,
+                        256,
+                        &mut [
+                            x.into(),
+                            pos.into(),
+                            (width as u32).into(),
+                            (height as u32).into(),
+                        ],
+                    )?;
+                }
+                pass.norm("v.pre_ln", x, x, n)?;
+                for i in 0..self.layers {
+                    ensure!(!cancelled(), "cancelled during image encoding");
+                    if i % 8 == 0 {
+                        super::super::sequence::guard(headroom)?;
+                    }
+                    let key = |s: &str| format!("v.blk.{i}.{s}");
+                    pass.norm(&key("ln1"), x, tmp, n)?;
+                    for (name, dst) in [("attn_q", q), ("attn_k", k), ("attn_v", v)] {
+                        pass.mul(&key(name), tmp, dst, n, d, d, 0)?;
+                    }
+                    g.launch(
+                        c"aux_rope",
+                        n * d / 512,
+                        256,
+                        &mut [
+                            q.into(),
+                            k.into(),
+                            ((d / 16) as u32).into(),
+                            (width as u32).into(),
+                            u32::from(self.muse).into(),
+                        ],
+                    )?;
+                    let local = self.muse && (i + 1) % 4 != 0 && i + 1 != self.layers;
+                    g.launch(
+                        c"aux_attention",
+                        n * 16,
+                        32,
+                        &mut [
+                            q.into(),
+                            k.into(),
+                            v.into(),
+                            tmp.into(),
+                            Argument::Buffer(0),
+                            0u32.into(),
+                            (n as u32).into(),
+                            ((d / 16) as u32).into(),
+                            (if local { width as u32 } else { 0 }).into(),
+                            0u32.into(),
+                        ],
+                    )?;
+                    pass.mul(&key("attn_out"), tmp, q, n, d, d, 0)?;
+                    act::apply(g, x, n * d, Op::Add(q))?;
+                    pass.norm(&key("ln2"), x, tmp, n)?;
+                    pass.mul(&key("ffn_up"), tmp, up, n, d, f, u32::from(self.muse))?;
+                    let active = if self.muse {
+                        up
+                    } else {
+                        pass.mul(&key("ffn_gate"), tmp, gate, n, d, f, 0)?;
+                        act::apply(g, gate, n * f, Op::SwiGlu(up))?;
+                        gate
+                    };
+                    pass.mul(&key("ffn_down"), active, tmp, n, f, d, 0)?;
+                    act::apply(g, x, n * d, Op::Add(tmp))?;
+                }
+                pass.norm(
+                    if self.muse {
+                        "v.post_ln"
+                    } else {
+                        "mm.input_norm"
+                    },
+                    x,
+                    x,
+                    n,
+                )?;
                 g.launch(
-                    c"aux_position",
+                    c"aux_shuffle",
                     n * d / 256,
                     256,
                     &mut [
                         x.into(),
-                        pos.into(),
-                        (width as u32).into(),
-                        (height as u32).into(),
-                    ],
-                )?;
-            }
-            pass.norm("v.pre_ln", x, x, n)?;
-            for i in 0..self.layers {
-                ensure!(!cancelled(), "cancelled during image encoding");
-                if i % 8 == 0 {
-                    super::super::sequence::guard(headroom)?;
-                }
-                let key = |s: &str| format!("v.blk.{i}.{s}");
-                pass.norm(&key("ln1"), x, tmp, n)?;
-                for (name, dst) in [("attn_q", q), ("attn_k", k), ("attn_v", v)] {
-                    pass.mul(&key(name), tmp, dst, n, d, d, 0)?;
-                }
-                g.launch(
-                    c"aux_rope",
-                    n * d / 512,
-                    256,
-                    &mut [
-                        q.into(),
-                        k.into(),
-                        ((d / 16) as u32).into(),
-                        (width as u32).into(),
-                        u32::from(self.muse).into(),
-                    ],
-                )?;
-                let local = self.muse && (i + 1) % 4 != 0 && i + 1 != self.layers;
-                g.launch(
-                    c"aux_attention",
-                    n * 16,
-                    32,
-                    &mut [
-                        q.into(),
-                        k.into(),
-                        v.into(),
                         tmp.into(),
-                        Argument::Buffer(0),
-                        0u32.into(),
-                        (n as u32).into(),
-                        ((d / 16) as u32).into(),
-                        (if local { width as u32 } else { 0 }).into(),
-                        0u32.into(),
+                        (width as u32).into(),
+                        (d as u32).into(),
                     ],
                 )?;
-                pass.mul(&key("attn_out"), tmp, q, n, d, d, 0)?;
-                act::apply(g, x, n * d, Op::Add(q))?;
-                pass.norm(&key("ln2"), x, tmp, n)?;
-                pass.mul(&key("ffn_up"), tmp, up, n, d, f, u32::from(self.muse))?;
-                let active = if self.muse {
-                    up
-                } else {
-                    pass.mul(&key("ffn_gate"), tmp, gate, n, d, f, 0)?;
-                    act::apply(g, gate, n * f, Op::SwiGlu(up))?;
-                    gate
-                };
-                pass.mul(&key("ffn_down"), active, tmp, n, f, d, 0)?;
-                act::apply(g, x, n * d, Op::Add(tmp))?;
-            }
-            pass.norm(
+                let rows = n / 4;
                 if self.muse {
-                    "v.post_ln"
+                    pass.mul("mm.0", tmp, up, rows, 4 * d, 4096, 1)?;
+                    pass.mul("mm.1", up, gate, rows, 4096, 4096, 1)?;
+                    pass.mul("mm.2", gate, up, rows, 4096, self.h, 0)?;
                 } else {
-                    "mm.input_norm"
-                },
-                x,
-                x,
-                n,
-            )?;
-            g.launch(
-                c"aux_shuffle",
-                n * d / 256,
-                256,
-                &mut [
-                    x.into(),
-                    tmp.into(),
-                    (width as u32).into(),
-                    (d as u32).into(),
-                ],
-            )?;
-            let rows = n / 4;
-            if self.muse {
-                pass.mul("mm.0", tmp, up, rows, 4 * d, 4096, 1)?;
-                pass.mul("mm.1", up, gate, rows, 4096, 4096, 1)?;
-                pass.mul("mm.2", gate, up, rows, 4096, self.h, 0)?;
-            } else {
-                pass.mul("mm.patch_merger", tmp, up, rows, 4 * d, d, 0)?;
-                pass.mul("mm.1", up, gate, rows, d, self.h, 2)?;
-                pass.mul("mm.2", gate, up, rows, self.h, self.h, 0)?;
-            }
-            let mut projected = vec![0f32; rows * self.h];
-            up.read(&mut projected)?;
-            if self.muse {
-                image.embedding = projected;
-            } else {
-                let mut sep = vec![0f32; self.h];
-                pass.load("v.token_embd.img_break")?.read(&mut sep)?;
-                for (j, row) in projected.chunks_exact(image.w * self.h).enumerate() {
-                    if j > 0 {
-                        image.embedding.extend_from_slice(&sep);
-                    }
-                    image.embedding.extend_from_slice(row);
+                    pass.mul("mm.patch_merger", tmp, up, rows, 4 * d, d, 0)?;
+                    pass.mul("mm.1", up, gate, rows, d, self.h, 2)?;
+                    pass.mul("mm.2", gate, up, rows, self.h, self.h, 0)?;
                 }
+                let mut projected = vec![0f32; rows * self.h];
+                up.read(&mut projected)?;
+                if self.muse {
+                    image.embedding = projected;
+                } else {
+                    let mut sep = vec![0f32; self.h];
+                    pass.load("v.token_embd.img_break")?.read(&mut sep)?;
+                    for (j, row) in projected.chunks_exact(image.w * self.h).enumerate() {
+                        if j > 0 {
+                            image.embedding.extend_from_slice(&sep);
+                        }
+                        image.embedding.extend_from_slice(row);
+                    }
+                }
+                ensure!(
+                    image.embedding.iter().all(|v| v.is_finite()),
+                    "nonfinite vision output"
+                );
+                image.backend = Some(Device::Gpu);
+                image.release_pixels();
+                Ok(())
+            })();
+            if extra > 0 {
+                g.sync_compute()?;
+                g.release_dynamic_pool()?;
             }
-            ensure!(
-                image.embedding.iter().all(|v| v.is_finite()),
-                "nonfinite vision output"
-            );
-            image.backend = Some(Device::Gpu);
-            image.release_pixels();
+            result?;
         }
         Ok(())
     }

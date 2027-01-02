@@ -14,7 +14,17 @@ For a connection error, try **Open browser Chat** first, then check the address 
 
 ## Image requests
 
-Check the model's `vision` flag in `GET /v1/models`. Send PNG or JPEG data URLs in user messages. Browser Chat and the API accept as many images as the request, memory and context budgets permit. Each submitted conversation includes its image history. Allow room for text, image markers and the requested output. The existing per-image vision token setting is unchanged.
+Check the model's `vision` flag in `GET /v1/models`. Send PNG or JPEG data URLs in user messages. Browser Chat and the API accept as many images as the request, memory and context budgets permit. Each submitted conversation includes its image history. Allow room for text, image markers and the requested output. The default is `--vision-max-tokens 1080p`. Spud fits landscape images within 1920 × 1080 and portrait images within 1080 × 1920 before applying the model's patch grid. Small inputs keep their size apart from grid alignment and minimum patch counts. Nano also limits its long side to 1540 pixels.
+
+Use `--vision-max-tokens native` for model-specific sizing without the Full HD fit, or give an integer from 8 to 16384 to bound merged visual tokens per image. For example, `--vision-max-tokens 256` restores the previous token budget. Every mode respects model limits. The table excludes separators, text and output tokens.
+
+| Model | Visual tokens for a 1920 × 1080 screenshot | Native budget |
+| --- | ---: | ---: |
+| Qwen4 | 2040 | 16384 |
+| Muse | 2691 | 4096 |
+| Nano | 1705 | 3025 |
+
+Larger grids use more memory and time. An image can exceed GPU workspace even if it fits in the context. Reduce the token budget or increase the prefill workspace in that case. Spud does not silently switch an encoder to CPU.
 
 With a vision model registered, the JSON body limit defaults to 64 MiB, including Base64 expansion. Set `spud serve --vision-request-mib` to a value from 1 to 256. The models list reports the effective `max_request_bytes`. Oversized requests return HTTP 413. A shared 256 MiB admission budget covers incoming and queued payloads. A busy server may return HTTP 429 until earlier requests finish.
 

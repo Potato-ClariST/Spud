@@ -2,6 +2,20 @@ use super::*;
 
 mod checks;
 
+fn vision_limit(s: &str) -> std::result::Result<usize, String> {
+    use crate::resident::vision::{NATIVE, QWEN_NATIVE};
+    if s.eq_ignore_ascii_case("1080p") {
+        return Ok(crate::resident::vision::FULL_HD);
+    }
+    if s.eq_ignore_ascii_case("native") {
+        return Ok(NATIVE);
+    }
+    s.parse()
+        .ok()
+        .filter(|n| (8..=QWEN_NATIVE).contains(n))
+        .ok_or_else(|| "expected 1080p, native or 8..16384".to_string())
+}
+
 #[derive(Args)]
 pub struct Options {
     /// Expert refresh scheduling for embedded MTP verification.
@@ -13,9 +27,9 @@ pub struct Options {
     /// Use GPU image encoding unless CPU is explicitly selected.
     #[arg(long, value_enum, default_value = "auto")]
     pub(super) vision_device: crate::resident::vision::Device,
-    /// Maximum merged tokens per image within the reserved 256-token workspace.
-    #[arg(long,default_value="256",value_parser=clap::value_parser!(u32).range(8..=256))]
-    pub(super) vision_max_tokens: u32,
+    /// Image sizing: 1080p (fit landscape or portrait), native, or 8..16384 merged tokens.
+    #[arg(long,default_value="1080p",value_parser=vision_limit)]
+    pub(super) vision_max_tokens: usize,
     /// JSON body limit in MiB when a vision model is registered.
     #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u16).range(1..=256))]
     pub(super) vision_request_mib: u16,

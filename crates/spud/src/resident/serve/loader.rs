@@ -369,7 +369,7 @@ impl Worker {
         let mut worker = Self {
             #[cfg(test)]
             fail_restore: false,
-            vision_max_tokens: options.vision_max_tokens as usize,
+            vision_max_tokens: options.vision_max_tokens,
             gpu_top20: options.gpu_top20,
             gpu_sampling: serving.gpu_sampling,
             bandwidth: Default::default(),

@@ -127,7 +127,7 @@ impl Worker {
             #[cfg(feature = "dflash-eval")]
             draft: options.dflash2.is_some(),
             projector,
-            image_limit: options.vision_max_tokens as usize,
+            image_limit: options.vision_max_tokens,
             lookup: l.ngram,
             auto_loans: l.auto_tile
                 && l.profile.active()

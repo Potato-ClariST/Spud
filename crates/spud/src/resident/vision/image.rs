@@ -9,14 +9,25 @@ pub(in crate::resident) struct Image {
     pub(super) backend: Option<Device>,
 }
 
+pub(super) fn fit(w: u32, h: u32, limit: usize) -> (u32, u32) {
+    if limit != FULL_HD {
+        return (w, h);
+    }
+    let scale = (w.max(h) as f64 / 1920.)
+        .max(w.min(h) as f64 / 1080.)
+        .max(1.);
+    let side = |x: u32| ((x as f64 / scale).round_ties_even() as u32).max(1);
+    (side(w), side(h))
+}
+
 #[cfg(test)]
 pub(super) fn grid_size(w: u32, h: u32) -> Result<(usize, usize)> {
-    bounded_grid(w, h, MAX_TOKENS)
+    bounded_grid(w, h, FULL_HD)
 }
 
 pub(super) fn bounded_grid(w: u32, h: u32, max_tokens: usize) -> Result<(usize, usize)> {
     ensure!(
-        (8..=MAX_TOKENS).contains(&max_tokens),
+        matches!(max_tokens, NATIVE | FULL_HD) || (8..=QWEN_NATIVE).contains(&max_tokens),
         "unsupported vision token limit"
     );
     ensure!(
@@ -24,13 +35,16 @@ pub(super) fn bounded_grid(w: u32, h: u32, max_tokens: usize) -> Result<(usize, 
         "image exceeds 8192 pixels per side or 16 megapixels"
     );
     ensure!(w.max(h) <= w.min(h) * 64, "image aspect ratio exceeds 64:1");
+    let (w, h) = fit(w, h, max_tokens);
+    let min_area = if max_tokens == NATIVE { 64. } else { 8. };
+    let max_tokens = max_tokens.min(QWEN_NATIVE);
     let (x, y) = (w as f64 / 32., h as f64 / 32.);
     let area = x.round_ties_even() * y.round_ties_even();
     let (a, b) = if area > max_tokens as f64 {
         let scale = (max_tokens as f64 / (x * y)).sqrt();
         ((x * scale).floor(), (y * scale).floor())
-    } else if area < 8. {
-        let scale = (8. / (x * y)).sqrt();
+    } else if area < min_area {
+        let scale = (min_area / (x * y)).sqrt();
         ((x * scale).ceil(), (y * scale).ceil())
     } else {
         (x.round_ties_even(), y.round_ties_even())
@@ -81,7 +95,7 @@ pub(in crate::resident) fn append(
     url: &str,
     ids: &mut Vec<u32>,
 ) -> Result<()> {
-    append_bounded(images, url, ids, MAX_TOKENS, &mut Budget::new(usize::MAX))
+    append_bounded(images, url, ids, FULL_HD, &mut Budget::new(usize::MAX))
 }
 
 pub(in crate::resident) fn append_bounded(
@@ -178,13 +192,7 @@ pub(in crate::resident) fn prompt(
     let mut images = vec![];
     let encoder = crate::chat::Encoder::for_model(pack.spec(), &pack.inventory().tokenizer)?;
     let prompt = encoder.encode_with(&mut request, |url, ids| match external {
-        Some(p) => p.append(
-            &mut images,
-            url,
-            ids,
-            MAX_TOKENS,
-            &mut Budget::new(usize::MAX),
-        ),
+        Some(p) => p.append(&mut images, url, ids, FULL_HD, &mut Budget::new(usize::MAX)),
         None => append(&mut images, url, ids),
     })?;
     Ok((prompt.ids, images))

@@ -136,7 +136,7 @@ impl Worker {
         }
         Ok(Self {
             projector,
-            image_limit: options.vision_max_tokens as usize,
+            image_limit: options.vision_max_tokens,
             lookup: l.ngram,
             auto_loans: l.auto_tile && l.profile.active() && depth == 0 && !draft,
             draft,

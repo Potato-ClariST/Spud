@@ -156,14 +156,15 @@ impl Projector {
         url: &str,
         ids: &mut Vec<u32>,
         max: usize,
+        budget: &mut Budget,
     ) -> Result<()> {
-        ensure!(images.len() < MAX_IMAGES, "too many images");
+        use image_crate::ImageDecoder;
         ensure!(
             (8..=MAX_TOKENS).contains(&max),
             "unsupported vision token limit"
         );
-        let src = image::decode(url)?;
-        let (a, b) = (src.width(), src.height());
+        let decoder = image::decoder(url)?;
+        let (a, b) = decoder.dimensions();
         ensure!(a.max(b) <= 64 * a.min(b), "extreme image aspect ratio");
         let (mut w, mut h) = ((a as usize).div_ceil(28), (b as usize).div_ceil(28));
         if w * h > max {
@@ -172,6 +173,14 @@ impl Projector {
             h = ((h as f64 * scale) as usize).max(1).min(max / w);
         }
         ensure!(w * h <= MAX_TOKENS);
+        let separators = if self.muse { 0 } else { h - 1 };
+        let slots = w * h + separators + if self.muse { 2 } else { 1 };
+        budget.reserve(
+            ids.len(),
+            slots,
+            w * h * 28 * 28 * 3 + (w * h + separators) * self.h * 4,
+        )?;
+        let src = image::decode(decoder)?;
         let rgb = imageops::resize(
             &src,
             (w * 28) as u32,

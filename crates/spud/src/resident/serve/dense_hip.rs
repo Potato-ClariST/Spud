@@ -27,7 +27,7 @@ impl Worker {
     }
     pub(super) fn load(options: Options, model: Model) -> Result<Self> {
         #[cfg(feature = "dflash-eval")]
-        let (options, source) = {
+        let (mut options, source) = {
             let mut options = options;
             let source = options
                 .dflash2
@@ -64,13 +64,54 @@ impl Worker {
         #[cfg(feature = "dflash-eval")]
         let device = if let Some(src) = source {
             let mut d = device;
-            d.install(src)?;
+            let installed = match d.install(src) {
+                Err(err)
+                    if !matches!(
+                        err.downcast_ref(),
+                        Some(crate::resident::run::MemoryPressure::Dxgi)
+                    ) =>
+                {
+                    return Err(err);
+                }
+                outcome => outcome,
+            };
+            let live = crate::hip::readings()?;
+            if let Some(mib) = plan::draft_retry_mib(
+                live.dxgi_budget,
+                live.dxgi_used,
+                d.allocated() as u64,
+                l.gpu_mib,
+            ) {
+                eprintln!(
+                    "Muse DFlash-2 has insufficient DXGI headroom. Retrying Auto once with {mib} MiB."
+                );
+                drop(d);
+                let path = options
+                    .dflash2
+                    .as_deref()
+                    .ok_or_else(|| anyhow::anyhow!("missing Muse draft"))?;
+                let retry = crate::resident::transformer::flash::Source::inspect(path, &model)?;
+                let limits = &mut options.limits;
+                limits.gpu_mib = Some(mib);
+                retry.configure(limits)?;
+                d = Device::configured(&model, limits.ctx as usize, Some(limits))?;
+                d.install(retry)?;
+            } else {
+                installed?;
+            }
             d
         } else {
             device
         };
         if std::env::var_os("SPUD_CONSOLE_PIPE").is_some() {
-            let mode = if l.ngram { "ngram" } else { "off" };
+            let l = &options.limits;
+            let mode = if options.direct_draft().is_some() {
+                "dflash2"
+            } else if l.ngram {
+                "ngram"
+            } else {
+                "off"
+            };
             api::console::publish(
                 &model,
                 device.weight_payload,
@@ -81,6 +122,7 @@ impl Worker {
                 }),
             );
         }
+        let l = &options.limits;
         Ok(Self {
             #[cfg(feature = "dflash-eval")]
             draft: options.dflash2.is_some(),
@@ -186,10 +228,6 @@ impl Worker {
             flash,
         );
         #[cfg(feature = "dflash-eval")]
-        if let Some(f) = &self.device.flash {
-            lookup.draft_width(f.guesses, (f.guesses + 1).min(4));
-        }
-        #[cfg(feature = "dflash-eval")]
         if self.shortlist {
             lookup.shortlist = Some(0);
         }
@@ -206,6 +244,10 @@ impl Worker {
             limit,
             self.auto_loans && (reuse || flash),
             |device| {
+                #[cfg(feature = "dflash-eval")]
+                if let Some(f) = &device.flash {
+                    lookup.dense_draft_width(f.guesses, device.verification_width(f.guesses));
+                }
                 direct::finish_prefill(device, &prompt.ids, reply)?;
                 let prefill = start.elapsed().as_secs_f64();
                 let decoded = direct::Stream {

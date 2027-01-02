@@ -70,7 +70,7 @@ def run(args):
         nonlocal proc
         if proc:
             return
-        proc = subprocess.Popen([args.gui], env=dict(os.environ, LOCALAPPDATA=str(local)))
+        proc = subprocess.Popen([args.gui], env=dict(os.environ, LOCALAPPDATA=str(local), SPUD_NO_UPDATE_CHECK="1"))
         time.sleep(3)
         window(proc)
 

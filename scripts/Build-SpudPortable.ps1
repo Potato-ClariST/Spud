@@ -29,7 +29,7 @@ try {
     if ($env:CARGO_HOME) { $flags += "--remap-path-prefix=$env:CARGO_HOME=/cargo" }
     if ($env:RUSTUP_HOME) { $flags += "--remap-path-prefix=$env:RUSTUP_HOME=/rustup" }
     $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
-    $options = @('--locked', '--features', 'spud/portable,spud-pack/portable')
+    $options = @('--locked', '--features', 'spud/portable,spud/dflash-eval,spud-pack/portable')
     if ($Offline) { $options += '--offline' }
     & cargo build --release --target $triple -p spud -p spud-pack @options
     if ($LASTEXITCODE) { throw 'Portable native build failed.' }
@@ -91,6 +91,8 @@ try {
                 if ($dll -ne 'mscoree.dll') { throw "Unexpected GUI import ($dll)" }
                 continue
             }
+            # The HTTPS client's ring/getrandom dependency uses Windows system RNG APIs.
+            if ($file -eq 'spud.exe' -and $dll -in 'bcrypt.dll','advapi32.dll') { continue }
             if ($dll -notmatch '^(kernel32|ntdll|bcryptprimitives|dxgi|shell32|comdlg32|ws2_32|api-ms-win-[a-z0-9-]+)\.dll$') {
                 throw "Unexpected import in $file ($dll)"
             }

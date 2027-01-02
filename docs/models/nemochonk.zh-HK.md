@@ -12,7 +12,7 @@
 | --- | --- | --- | ---: | --- |
 | `GSQ-RCO IQ2_S` *(預覽)* | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf) | 無 | 31.71 GiB | `30.96 / 13.03 GiB` |
 
-同模型的其他量化版本可能可用，但未經 v0.1.1 測試。下載前請查閱原發佈者的模型說明及授權條款。
+同模型的其他量化版本可能可用，但未經 v0.1.2 測試。下載前請查閱原發佈者的模型說明及授權條款。
 
 ## 設定說明
 

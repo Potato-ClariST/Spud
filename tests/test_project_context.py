@@ -23,6 +23,7 @@ class ProjectGuide(unittest.TestCase):
         self.assertEqual(docs.read(docs.CURRENT), docs.generate(self.specs, self.facts))
         self.assertEqual(docs.audit(self.facts), [])
         self.assertIn('--generate', self.facts['commands']['decode'])
+        self.assertEqual(self.facts['commands']['menu'], [])
 
     def test_matrix_trial_registry(self):
         source = docs.read(docs.CAPS)

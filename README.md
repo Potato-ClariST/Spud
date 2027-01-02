@@ -5,7 +5,7 @@
 Spud is a local LLM inference engine and desktop console (**Spud Console**) for Windows, built natively for **AMD RDNA 4 (`gfx1201`)**. Download a supported GGUF model, launch an OpenAI-compatible local server, and start chatting in your browser without touching a terminal.
 
 > [!IMPORTANT]
-> **Hardware scope (v0.1.1):** Spud is built **only for AMD `gfx1201` GPUs**. It has been tested on **Radeon RX 9070 XT (16 GB)**; independent RX 9070 testing is pending. Other GPU architectures are unsupported.
+> **Hardware scope (v0.1.2):** Spud is built **only for AMD `gfx1201` GPUs**. It has been tested on **Radeon RX 9070 XT (16 GB)**; independent RX 9070 testing is pending. Other GPU architectures are unsupported.
 
 ---
 
@@ -33,7 +33,21 @@ Spud is a local LLM inference engine and desktop console (**Spud Console**) for 
 > [!NOTE]
 > **Exiting Spud:** Closing the console window keeps the inference server (and any enabled network sharing) running in the background. To release memory, click **Stop** on the dashboard. To exit completely, right-click the Spud icon in the Windows system tray and choose **Stop server and exit**.
 
+### Launch from a terminal
+
+Run the HIP build of `spud.exe` in a terminal, or use `spud menu`. Enter a number to select browser chat or a local API server, a compatible GPU, a model, context length (64K, 128K, 256K, 512K or 1M) and port. Press Enter for the displayed default or 0 to exit. The model and available memory determine which contexts will fit.
+
+For text generation, choose a matching **DFlash-2 draft model** in the menu or under **Models → Draft model and GGUF companions** in Console. Both packages support Muse and offer Nano SWIM-S in preview. [Setup and CLI examples](docs/configuration.md#optional-dflash-2-draft-model).
+
+The menu lists the last chat model and looks for GGUF and Spud packs in the current and executable directories and their `model` and `models` subfolders. Use **Browse** for other locations. Keep required PLE files beside the model. For a local GGUF API server you can also select an external vision projector for Muse or Nano and an optional Nano MTP file. These companions are opt-in. Existing commands and redirected no-argument invocations keep their usual behavior.
+
 ---
+
+## Checking for updates
+
+Spud Console and the interactive CLI check GitHub Releases at startup. The default is **Stable only**. In **Server settings → Check for updates at startup**, choose **Stable and Beta** to include pre-releases, or **Off** to disable checks for both. Select the update notice to open the release on GitHub. Spud never installs updates automatically.
+
+In the CLI, use `spud updates --channel beta`, `spud updates --channel stable` or `spud updates --channel off`. Run `spud updates` to [check now](docs/configuration.md#release-channels).
 
 ## Supported Models
 

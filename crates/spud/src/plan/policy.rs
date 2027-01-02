@@ -27,6 +27,40 @@ pub(super) fn load_margin(budget: u64) -> u64 {
     (budget / 8).min(2048 * MIB)
 }
 
+/// Windows may cut the budget between target placement and draft upload.
+/// Retain the normal startup reserve for the first request and repay any
+/// deficit. Use measured allocations so driver-owned memory stays accounted for.
+#[cfg(feature = "dflash-eval")]
+pub(crate) fn draft_retry_mib(
+    budget: u64,
+    used: u64,
+    allocated: u64,
+    limit: Option<u64>,
+) -> Option<u64> {
+    if limit.is_some() || budget == 0 {
+        return None;
+    }
+    let release = GpuPressure::default().startup_release(budget, used)?;
+    let mib = allocated.saturating_sub(release) / MIB;
+    (mib > 0).then_some(mib)
+}
+
+#[cfg(all(feature = "dflash-eval", test))]
+#[test]
+fn draft_retry_keeps_startup_room_without_overriding_manual_limits() {
+    let budget = 13392 * MIB;
+    let allocated = 13000 * MIB;
+    let retry = |used| draft_retry_mib(budget, used, allocated, None);
+    assert_eq!(retry(budget + 100 * MIB), Some(12260));
+    assert_eq!(retry(budget - 100 * MIB), Some(12460));
+    assert_eq!(retry(budget - GpuPressure::MIN_FREE), None);
+    assert_eq!(
+        draft_retry_mib(budget, budget + 1, allocated, Some(12288)),
+        None
+    );
+    assert_eq!(draft_retry_mib(0, 1, allocated, None), None);
+}
+
 /// Keep the existing minimum when there is no evidence of pressure. During
 /// one startup or loan, leave room for a repeat of the largest downward
 /// budget step. Usage changes include our own allocations, so never use a

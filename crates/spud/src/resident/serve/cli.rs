@@ -16,6 +16,9 @@ pub struct Options {
     /// Maximum merged tokens per image within the reserved 256-token workspace.
     #[arg(long,default_value="256",value_parser=clap::value_parser!(u32).range(8..=256))]
     pub(super) vision_max_tokens: u32,
+    /// JSON body limit in MiB when a vision model is registered.
+    #[arg(long, default_value_t=64, value_parser=clap::value_parser!(u16).range(1..=256))]
+    pub(super) vision_request_mib: u16,
     #[command(flatten)]
     pub(super) profile: plan::profile::Options,
     /// Keep the guarded planner path on a missing profile (legacy spelling).
@@ -172,7 +175,7 @@ pub struct Options {
     pub(super) depth: plan::DraftDepth,
     #[command(flatten)]
     pub(super) vocab: crate::resident::mtp::VocabArgs,
-    /// Evaluation only. A DFlash2 GGUF file of any supported encoding, or the
+    /// Use a compatible DFlash-2 draft GGUF for text generation, or the
     /// directory containing the pinned RadixArk config and Safetensors weights.
     #[cfg(feature = "dflash-eval")]
     #[arg(long, conflicts_with_all=["mtp","no_mtp"])]

@@ -101,8 +101,20 @@ def main(base, expected=None, text_mode="mtp-2"):
     for url in ['https://example.invalid/image.png', 'file:///abc', 'data:image/png;base64,!!!',
                 'data:image/png;base64,YWJj', 'data:image/gif;base64,YWJj']:
         send([user(part(url), question)], bad=True)
-    send([user(*([red] * 5))], bad=True)
-    send([user(text('x' * (8 << 20)))], bad=True)
+    for count in (4, 5, 64, 65):
+        send([user(*([red] * count), question)], max_tokens=1)
+    # Reject excessive bodies at the HTTP layer before tokenization.
+    limit = json.load(urlopen(base + '/v1/models', timeout=10))['max_request_bytes']
+    # The server rejects Content-Length immediately. Avoid racing a connection
+    # close while uploading a real 64+ MiB test body.
+    oversized = Request(base + '/v1/chat/completions', b'',
+                        {'Content-Type': 'application/json', 'Content-Length': str(limit + 1)})
+    try:
+        urlopen(oversized, timeout=10).close()
+    except HTTPError as e:
+        assert e.code == 413 and json.load(e)['error']['message']
+    else:
+        raise AssertionError('accepted an oversized request')
     send([user(image('red', size=(8193, 32)))], bad=True)
     send([dict(role='assistant', content=[red])], bad=True)
     send([user(red)], bad=True, max_tokens=info['context_length'])

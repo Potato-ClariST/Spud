@@ -13,11 +13,41 @@ struct DraftTime {
     shortlist_rounds: usize,
     // Number of guesses that actually entered verification after filtering.
     widths: Vec<usize>,
+    #[serde(skip)]
+    dense: bool,
+    // A bit for each of the last 32 rounds that proposed at least
+    // four tokens. A set bit means the first four matched the target.
+    #[serde(skip)]
+    matched_four: u32,
+    split_rounds: usize,
     batch_rows: usize,
     batches: usize,
     verified_rows: usize,
     proposal_s: f64,
     verification_s: f64,
+}
+
+impl DraftTime {
+    fn first_batch(&self, rows: usize) -> usize {
+        // Only pay for the full window upfront if enough recent rounds
+        // would have required another target pass. A short first batch
+        // leaves the rest of the proposal available on a match.
+        if self.dense && rows > 4 && self.batch_rows > 4 {
+            match self.matched_four.count_ones() {
+                0..=4 => 3,
+                5..=12 => 4,
+                _ => self.batch_rows,
+            }
+        } else {
+            self.batch_rows
+        }
+    }
+
+    fn record_prefix(&mut self, proposed: usize, accepted: usize) {
+        if self.dense && proposed >= 4 {
+            self.matched_four = (self.matched_four << 1) | u32::from(accepted >= 4);
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -62,6 +92,13 @@ impl Lookup {
             time.batch_rows = batch_rows;
         }
     }
+    #[cfg(feature = "dflash-eval")]
+    pub fn dense_draft_width(&mut self, guesses: usize, batch_rows: usize) {
+        self.draft_width(guesses, batch_rows);
+        if let Some(time) = &mut self.flash {
+            time.dense = true;
+        }
+    }
     pub fn mode(&self) -> &'static str {
         if self.flash.is_some() {
             "dflash2"
@@ -96,7 +133,14 @@ impl Lookup {
             return Ok(false);
         }
         let capacity = self.flash.as_ref().map_or(3, |t| t.widths.len());
-        let width = window(device.position(), left, capacity);
+        // Dense verification uses min(ceil(len / 16), 128) attention
+        // partitions. Once saturated, crossing 16 tokens cannot change
+        // the reduction tree. Recurrent targets keep their own boundary.
+        let width = if self.flash.as_ref().is_some_and(|t| t.dense) && device.position() >= 2048 {
+            left.min(capacity)
+        } else {
+            window(device.position(), left, capacity)
+        };
         if width < 2 {
             return Ok(false);
         }
@@ -143,10 +187,17 @@ impl Lookup {
         // draft in successive groups. A correction ends this round, even
         // at a group boundary. No rejected suffix advances the target.
         let batch = self.flash.as_ref().map_or(3, |t| t.batch_rows);
+        let initial = self
+            .flash
+            .as_ref()
+            .map_or(batch, |t| t.first_batch(inputs.len()));
         let mut tokens = Vec::with_capacity(inputs.len());
         while tokens.len() < inputs.len() {
             let first = tokens.len();
-            let n = batch_size(inputs.len() - first, batch);
+            let n = batch_size(
+                inputs.len() - first,
+                if first == 0 { initial } else { batch },
+            );
             let end = first + n;
             let verified =
                 device.verify_window(&inputs[first..end], &draws[first..end], &mut cancel)?;
@@ -165,6 +216,8 @@ impl Lookup {
         }
         if let (Some(time), Some(start)) = (&mut self.flash, start) {
             time.verification_s += start.elapsed().as_secs_f64();
+            time.record_prefix(inputs.len() - 1, tokens.len() - 1);
+            time.split_rounds += usize::from(initial < batch);
         }
         self.accepted += tokens.len() - 1;
         self.pending.extend(tokens);
@@ -200,4 +253,49 @@ fn verify_window_respects_split_and_remaining_output() {
             left -= n;
         }
     }
+}
+
+#[test]
+fn dense_prefix_tracks_eligible_rounds_only() {
+    let mut t = DraftTime {
+        dense: true,
+        batch_rows: 9,
+        ..Default::default()
+    };
+    for _ in 0..32 {
+        t.record_prefix(3, 3);
+    }
+    assert_eq!(t.first_batch(9), 3);
+    for _ in 0..8 {
+        t.record_prefix(8, 4);
+    }
+    assert_eq!(t.first_batch(9), 4);
+    for _ in 0..32 {
+        t.record_prefix(8, 8);
+    }
+    assert_eq!(t.first_batch(9), 9);
+    for _ in 0..32 {
+        t.record_prefix(8, 3);
+    }
+    assert_eq!(t.first_batch(9), 3);
+    for cap in 3..=9 {
+        t.batch_rows = cap;
+        for rows in 2..=9 {
+            let mut left = rows;
+            while left > 0 {
+                let count = batch_size(
+                    left,
+                    if left == rows {
+                        t.first_batch(rows)
+                    } else {
+                        cap
+                    },
+                );
+                assert!((2..=cap).contains(&count));
+                left -= count;
+            }
+        }
+    }
+    t.dense = false;
+    assert_eq!(t.first_batch(9), 9);
 }

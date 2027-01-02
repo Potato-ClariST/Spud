@@ -54,7 +54,7 @@ pub(super) fn calculate(
                 && (2048..=262144).contains(&options.ctx)
                 && options.kernels.kv_v == KvValue::Q8
                 && !options.balance_experts,
-            "DFlash2 evaluation requires 2K to 256K context, Q8/Q8, device routing and a saved or fixed placement"
+            "DFlash-2 requires 2K to 256K context, Q8/Q8, device routing and a saved or fixed placement"
         );
         weights.dflash = depth.dflash;
     }

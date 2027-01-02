@@ -1,4 +1,4 @@
-Spud Console 0.1.1
+Spud Console 0.1.2
 Windows 11 x64 | AVX2 | AMD gfx1201 only
 
 Before downloading a model
@@ -11,6 +11,13 @@ RX 9070 XT with driver 32.0.32029.2010 and HIP 71726434.
 
 Get drivers from https://www.amd.com/en/support/download/drivers.html
 Avoid downloading individual DLLs.
+
+Update checks
+-------------
+Spud Console and the interactive CLI check GitHub for stable releases at
+startup. In Server settings, choose Stable and Beta to include pre-releases,
+or Off to disable checks for both. To opt out before opening the console,
+run .\spud.exe updates --channel off. Spud never installs updates automatically.
 
 Start a chat
 ------------
@@ -53,6 +60,13 @@ start. Use Copy key when authentication is enabled. Allow keyless network
 access only on trusted networks.
 
 Spud.cmd opens a separate browser chat. Drop a supported GGUF or v2 pack on it.
+For a numbered menu, run .\spud.exe menu in a terminal. Choose a GPU, model,
+context length and port for browser chat or a local API server.
+
+DFlash-2 is optional. In Models > Draft model and GGUF companions or the
+numbered menu, choose a matching draft GGUF (Muse or Nano SWIM-S preview).
+Draft files are separate downloads. For vision, leave DFlash-2 blank.
+
 To run a separate command-line server instead, use
   .\spud.exe serve --model "D:\Models\model.gguf"
 For a Qwen4 companion in a different folder, add --ple "D:\PLE\model.spudple".

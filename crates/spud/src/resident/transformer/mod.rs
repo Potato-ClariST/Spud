@@ -233,7 +233,10 @@ impl Runtime {
         draws: &[sample::Draw],
         cancel: impl FnMut() -> bool,
     ) -> Result<Vec<u32>> {
-        self.evaluate(ids, false, draws, cancel)
+        self.gpu.verifying = true;
+        let result = self.evaluate(ids, false, draws, cancel);
+        self.gpu.verifying = false;
+        result
     }
     fn evaluate(
         &mut self,
@@ -329,15 +332,12 @@ impl Runtime {
             let vocab = self.spec.vocab_size;
             if let Some(out) = a.verification_logits {
                 self.logits(a.x.floats(0, h * rows), rows, out)?;
-            }
-            for (j, &draw) in draws.iter().enumerate() {
-                let logits = if let Some(out) = a.verification_logits {
-                    out.floats(j * vocab, vocab)
-                } else {
+                sample::verify(g, out.floats(0, rows * vocab), a.partial, a.ids, draws)?;
+            } else {
+                for (j, &draw) in draws.iter().enumerate() {
                     self.logits(a.x.floats(j * h, h), 1, a.logits)?;
-                    a.logits
-                };
-                sample::queue(g, logits, a.partial, a.ids.floats(j, 1), draw)?;
+                    sample::queue(g, a.logits, a.partial, a.ids.floats(j, 1), draw)?;
+                }
             }
             predictions.resize(rows, 0u32);
             a.ids.read(&mut predictions)?;

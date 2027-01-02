@@ -9,14 +9,14 @@ publish = false
 [features]
 # Use the HIP runtime supplied by the Windows display driver, even on SDK hosts.
 portable = ["hip", "spud-format/portable", "matrix-trial"]
-hip = ["dep:spud-control", "dep:serde", "dep:anyhow", "dep:rmp-serde", "dep:ureq", "dep:getrandom", "dep:chrono", "dep:rayon", "dep:axum", "dep:hyper", "dep:hyper-util", "dep:tokio", "dep:futures-util", "dep:subtle", "dep:image", "dep:base64", "dep:matrixmultiply"]
+hip = ["dep:spud-control", "dep:serde", "dep:anyhow", "dep:rmp-serde", "dep:getrandom", "dep:chrono", "dep:rayon", "dep:axum", "dep:hyper", "dep:hyper-util", "dep:tokio", "dep:futures-util", "dep:subtle", "dep:image", "dep:base64", "dep:matrixmultiply"]
 # Additional HIP specializations for the ignored native replay tests only.
 replay = ["hip"]
 # Additional kernel comparisons. The runtime switch defaults to the usual tiles.
 wmma-trial = ["hip"]
 # Includes the gfx1201 projection and row kernels used by portable builds.
 matrix-trial = ["wmma-trial", "spud-format/matrix-trial", "spud-reference/observe-gguf"]
-# Opt-in experimental DFlash2 benchmark. Does not change first-run tuning.
+# DFlash-2 support. Windows packages include this feature, activation needs a draft.
 dflash-eval = ["hip", "dep:half"]
 # Evaluate one full target pass instead of two fixed segments.
 dflash-wide = ["dflash-eval"]
@@ -48,7 +48,8 @@ subtle = { version = "2", optional = true }
 spud-format = { path = "../spud-format" }
 spud-reference = { path = "../spud-reference" }
 
-ureq = { version = "3.5", default-features = false, optional = true }
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+semver = "1"
 getrandom = { version = "0.4", features = ["std"], optional = true }
 chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
 windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_System_IO","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_System_SystemInformation"] }

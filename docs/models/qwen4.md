@@ -13,7 +13,7 @@ Mixture-of-Experts (MoE) model family for text chat and coding, and Spud's most 
 | `UD-IQ4_XS` | **Recommended** | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-IQ4_XS-Q8.spudple) | 39.45 GiB | `13.15 / 13.03 GiB` |
 | `UD-Q4_K_XL` | Supported | Unsloth [part 1](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf) | [Q8_0 table](https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/25a7ec5f4e843ad96edb534fb0654d5f6ba4fefb/UD-Q4_K_XL-Q8.spudple) | 43.37 GiB | `17.14 / 13.03 GiB` |
 
-Other quantizations of this model may work but are untested for v0.1.1. Review the publisher's model card and license (`Apache-2.0`) before downloading.
+Other quantizations of this model may work but are untested for v0.1.2. Review the publisher's model card and license (`Apache-2.0`) before downloading.
 
 ## Download & pairing rules
 

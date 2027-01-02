@@ -14,7 +14,9 @@ use probes::balanced_high;
 pub const MIB: u64 = 1 << 20;
 pub fn cli(engine: PathBuf, action: &str) -> Result<Command> {
     let mut c = Command::new(engine);
-    c.arg(action).env_remove("SPUD_API_KEY");
+    c.arg(action)
+        .env_remove("SPUD_API_KEY")
+        .env("SPUD_NO_UPDATE_CHECK", "1");
     Ok(c)
 }
 pub fn output(c: &mut Command) -> Result<Value> {

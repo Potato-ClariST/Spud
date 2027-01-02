@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Spud GUI")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
 
 namespace SpudGui
 {
@@ -86,6 +86,7 @@ namespace SpudGui
                 window = (Window)XamlReader.Load(stream);
             window.Height = Math.Min(window.Height, SystemParameters.WorkArea.Height);
             InitAppearance();
+            InitUpdates();
             InitApi();
             Button("QuickModel").Click += delegate {
                 Go("Home");
@@ -125,7 +126,7 @@ namespace SpudGui
             Button("Tune").Click += delegate { Run("Tune", "", Tune); };
             Button("Start").Click += delegate { Run("Start", L.T("正在檢查啟動條件…", "Checking startup requirements…"), Start); };
             InitDirectModel();
-            Ui<TextBox>("Model").TextChanged += delegate { foreach (string id in new[]{"PagedPle","Projector","Draft"}) Ui<TextBox>(id).Clear(); Invalidate(); };
+            Ui<TextBox>("Model").TextChanged += delegate { foreach (string id in new[]{"PagedPle","Projector","Draft","DFlash"}) Ui<TextBox>(id).Clear(); Invalidate(); };
             var context = Ui<ComboBox>("Context");
             // Disable WPF prefix completion so typing 64 does not turn it into 64K.
             // With completion off, WPF leaves the old preset selected on edits.

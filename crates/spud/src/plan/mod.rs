@@ -79,6 +79,9 @@ pub(crate) use layout::KvRows;
 pub(crate) mod locks;
 pub(crate) mod nemochonk;
 mod policy;
+
+#[cfg(feature = "dflash-eval")]
+pub(crate) use policy::draft_retry_mib;
 mod spill;
 pub(crate) mod tiers;
 pub(crate) mod tile;

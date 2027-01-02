@@ -38,6 +38,7 @@ mod native;
 mod plan;
 #[cfg(feature = "hip")]
 mod resident;
+mod updates;
 #[cfg(feature = "hip")]
 pub(crate) use resident::operators as ops;
 
@@ -50,9 +51,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Check GitHub Releases or set the update channel shared with Spud Console.
+    Updates {
+        /// Save a channel without contacting GitHub. Beta includes stable releases.
+        #[arg(long, value_enum)]
+        channel: Option<updates::Channel>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Open local browser chat with a supported GGUF or Spud v2 pack.
     #[cfg(feature = "hip")]
     Chat(native::chat::Options),
+    /// Choose a GPU, model, context length and local port by number.
+    #[cfg(feature = "hip")]
+    Menu,
     /// Measure, inspect or use a local placement profile.
     #[cfg(feature = "hip")]
     Optimize(native::optimize::Options),
@@ -289,6 +301,13 @@ fn decode(mut pack: Model, mut tokens: Vec<u32>, generate: usize, backend: Backe
 }
 
 fn main() -> Result<()> {
+    #[cfg(feature = "hip")]
+    if std::env::args_os().len() == 1
+        && std::io::IsTerminal::is_terminal(&std::io::stdin())
+        && std::io::IsTerminal::is_terminal(&std::io::stdout())
+    {
+        return native::menu::run();
+    }
     // Retain clap's value sources, including explicit values equal to defaults.
     let command = Cli::command();
     // Only serve accepts a registration in place of a primary pack.
@@ -300,12 +319,21 @@ fn main() -> Result<()> {
                 .default_value(".")
         })
     });
-    let matches = command.get_matches();
+    let matches = command.try_get_matches().unwrap_or_else(|e| {
+        if e.kind() == clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand {
+            drop(updates::startup());
+        }
+        e.exit()
+    });
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let (_, supplied) = matches.subcommand().unwrap();
+    let _update = (!matches!(cli.command, Command::Updates { .. })).then(updates::startup);
     match cli.command {
+        Command::Updates { channel, json } => updates::run(channel, json),
         #[cfg(feature = "hip")]
         Command::Chat(options) => native::chat::run(options),
+        #[cfg(feature = "hip")]
+        Command::Menu => native::menu::run(),
         #[cfg(feature = "hip")]
         Command::Optimize(options) => native::optimize::run(options),
         #[cfg(feature = "hip")]

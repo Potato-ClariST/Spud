@@ -93,7 +93,7 @@ fn quick_setup_keeps_the_smaller_tile_as_a_fallback() {
 fn contexts_and_bounds() {
     assert_eq!(context("1m"), Ok(1048576));
     assert_eq!(context("262144"), Ok(262144));
-    assert!(context("128K").is_err());
+    assert_eq!(context("128K"), Ok(131072));
     let range = |low, high| optimize::ExpertRange {
         low,
         high,
@@ -240,5 +240,42 @@ fn choose_gguf_without_forcing_ple_and_keep_v2_pair_checks() -> Result<()> {
         assert_eq!(gguf::companion(&args, &gguf, &Value::Null)?, None);
     }
     fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[cfg(feature = "dflash-eval")]
+#[test]
+fn draft_is_forwarded_to_tuning_and_serving() -> Result<()> {
+    use clap::Parser;
+    let argv = [
+        "spud",
+        "chat",
+        "my model.gguf",
+        "--dflash2",
+        "my draft.gguf",
+    ];
+    let crate::Command::Chat(args) = crate::Cli::try_parse_from(argv)?.command else {
+        unreachable!()
+    };
+    for action in ["serve", "optimize"] {
+        let cmd = gguf::command(
+            action,
+            &args,
+            args.model.as_deref().unwrap(),
+            None,
+            Some(65536),
+        )?;
+        let options: Vec<_> = cmd.get_args().collect();
+        assert!(
+            options
+                .windows(2)
+                .any(|w| w == ["--dflash2", "my draft.gguf"])
+        );
+        assert!(!options.iter().any(|a| *a == "--mtp" || *a == "--ngram"));
+        crate::Cli::try_parse_from(std::iter::once(cmd.get_program()).chain(options))?;
+    }
+    for flag in ["--mtp-ngram", "--no-mtp-ngram"] {
+        assert!(crate::Cli::try_parse_from(argv.into_iter().chain([flag])).is_err());
+    }
     Ok(())
 }

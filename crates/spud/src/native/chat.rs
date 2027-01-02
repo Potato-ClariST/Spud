@@ -18,6 +18,10 @@ pub struct Options {
     /// Qwen4 GGUF only. Defaults to the matching .spudple beside the GGUF.
     #[arg(long)]
     ple: Option<PathBuf>,
+    /// Optional text-only DFlash-2 draft GGUF (Muse, Nano SWIM-S preview or Qwen4).
+    #[cfg_attr(feature = "dflash-eval", arg(long, conflicts_with_all = ["mtp_ngram", "no_mtp_ngram"]))]
+    #[cfg_attr(not(feature = "dflash-eval"), arg(skip))]
+    dflash2: Option<PathBuf>,
     #[arg(long,alias="context",value_parser=context)]
     ctx: Option<u64>,
     #[arg(long,default_value="14938",value_parser=clap::value_parser!(u16).range(1..))]
@@ -51,16 +55,17 @@ pub struct Options {
 fn context(s: &str) -> Result<u64, &'static str> {
     match s.to_ascii_uppercase().as_str() {
         "64K" | "65536" => Ok(65536),
+        "128K" | "131072" => Ok(131072),
         "256K" | "262144" => Ok(262144),
         "512K" | "524288" => Ok(524288),
         "1M" | "1048576" => Ok(1048576),
-        _ => Err("choose 64K, 256K, 512K or 1M"),
+        _ => Err("choose 64K, 128K, 256K, 512K or 1M"),
     }
 }
 mod gguf;
 mod picker;
 mod server;
-use picker::picker;
+pub(super) use picker::picker;
 fn existing(port: u16) -> Result<bool> {
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     match std::net::TcpListener::bind(addr) {
@@ -366,6 +371,7 @@ pub fn run(args: Options) -> Result<()> {
             !(args.retune
                 || args.model.is_some()
                 || args.ple.is_some()
+                || args.dflash2.is_some()
                 || args.setup_only
                 || args.ctx.is_some()
                 || args.mtp_ngram
@@ -397,14 +403,38 @@ pub fn run(args: Options) -> Result<()> {
         return Ok(());
     };
     let model = std::path::absolute(model)?;
-    if picker::direct(&model, args.ple.as_deref())? {
+    let mut args = args;
+    // Only reopen the saved draft with the exact saved target. An explicit
+    // model, even the same file, starts with the normal default mode.
+    #[cfg(feature = "dflash-eval")]
+    if args.model.is_none()
+        && args.dflash2.is_none()
+        && !args.mtp_ngram
+        && !args.no_mtp_ngram
+        && saved["model"] == json!(model)
+    {
+        args.dflash2 = saved["dflash2"].as_str().map(PathBuf::from);
+    }
+    if let Some(draft) = &mut args.dflash2 {
+        ensure!(
+            draft.is_file()
+                && draft
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("gguf")),
+            "Choose an existing DFlash-2 draft GGUF or specify a model without --dflash2."
+        );
+        *draft = std::path::absolute(&*draft)?;
+        ensure!(*draft != model, "Choose a separate draft model");
+    }
+    if picker::direct(&model, args.ple.as_deref())? || args.dflash2.is_some() {
         return gguf::run(&args, model, &saved, &last, guard);
     }
     let ctx = args
         .ctx
         .or_else(|| {
             saved["ctx"].as_u64().filter(|n| {
-                saved["model"] == json!(model) && matches!(n, 65536 | 262144 | 524288 | 1048576)
+                saved["model"] == json!(model)
+                    && matches!(n, 65536 | 131072 | 262144 | 524288 | 1048576)
             })
         })
         .unwrap_or(262144);

@@ -575,3 +575,45 @@ fn zero_top_p_selects_only_the_best() {
     sampling.truncate(&mut ids);
     assert_eq!(ids, [(1., 5)]);
 }
+
+#[test]
+#[cfg(feature = "hip")]
+#[ignore = "requires gfx1201"]
+fn device_verify_sampler_parity() -> Result<()> {
+    use crate::ops::sample;
+    let mut g = crate::resident::Gpu::open_dense()?;
+    let n = 12292;
+    let x = g.alloc(n * 9 * 4)?;
+    let ids = g.alloc(10 * 4)?;
+    let work = g.alloc(512 * 1024)?;
+    let mut logits = row(n * 9, 91, 7.);
+    for (i, r) in logits.chunks_mut(n).enumerate() {
+        r[19 + i] = 9.;
+        r[n - 1] = 9.;
+        r[700] = f32::NEG_INFINITY;
+    }
+    x.upload(&logits)?;
+    for rows in 2..=9 {
+        for top in [1, 7, 20, 21] {
+            let draws: Vec<_> = (0..rows)
+                .map(|i| sample::Draw {
+                    top,
+                    uniform: (i as f32 + 0.5) / rows as f32,
+                    ..sample::GREEDY
+                })
+                .collect();
+            x.upload(&logits)?;
+            let mut expected = vec![u32::MAX; rows + 1];
+            for (i, &draw) in draws.iter().enumerate() {
+                expected[i + 1] = sample::pick(&g, x.floats(i * n, n), work, ids, draw)?;
+            }
+            x.upload(&logits)?;
+            ids.upload(&[u32::MAX; 10])?;
+            sample::verify(&g, x.floats(0, rows * n), work, ids.floats(1, rows), &draws)?;
+            let mut got = vec![0u32; rows + 1];
+            ids.read(&mut got)?;
+            assert_eq!(expected, got, "rows={rows} top={top}");
+        }
+    }
+    Ok(())
+}

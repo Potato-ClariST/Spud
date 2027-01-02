@@ -35,7 +35,7 @@ impl Runtime {
         let verify = self
             .flash
             .as_ref()
-            .map_or(3, |f| (f.guesses + 1).clamp(3, 4));
+            .map_or(3, |f| (f.guesses + 1).max(3).min(self.tile));
         #[cfg(not(feature = "dflash-eval"))]
         let verify = 3;
         let end = Pool::decode_start(self.position.saturating_add(1), limit, verify, self.ctx);
